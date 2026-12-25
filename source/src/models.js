@@ -3,8 +3,9 @@ import { PARTS } from './parts.js';
 import { deg } from './optics.js';
 import { WAFERS } from './parts.js';
 import { size, bulk } from './size.js';
-import { WY, WR, SLOTS, slotY, PLATE, plateX, cross } from './attach.js';
+import { WY, WR, slotsOf, slotY, PLATE, plateX, plateOf, cross, MZ } from './attach.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { footOf } from './room.js';
 import { ik, SHY, ARM, homeOf, lenOf } from './robot.js';
 export const H = 70;                              // height of the beams above the table, mm
 const M = {}; const mat = (k, o) => M[k] || (M[k] = new T.MeshStandardMaterial(o));
@@ -90,18 +91,34 @@ function cryst(g, m, r) { post(g, H - 16); g.add(ring(12, 3.4, r, 0), box(2.4, 1
 function rail(g, L, w, cross) { const x = cross ? 0 : -L / 2; g.add(box(cross ? w : L + 40, 12, cross ? L + 60 : w, black(), x, 6, 0)); if (!cross) for (const z of [-w * 0.3, w * 0.3]) g.add(box(L + 34, 3, 3, steel(), x, 13, z)); if (!cross) g.add(cyl(8, 26, black2(), -L - 30, 10, 0, 'x')); }
 function carriage(g, w, x = 0) { const c = new T.Group(); c.add(box(44, 7, w * 0.92, black2(), x - 2, 17, 0)); c.add(cyl(6, H - 44, steel(), x + 2, 20 + (H - 44) / 2, 0)); g.add(c); g.userData.car = c; return c; }
 
+// boxes that can have any size: one shape, stretched
+const ub = (w, h, d, m, x, y, z) => { const o = box(1, 1, 1, m, x, y, z); o.scale.set(w, h, d); return o; };
 const waferShape = () => geo('wafer6', () => {    // flats: 57.5 mm at the bottom, 37.5 mm on the left
   const s = new T.Shape(), p = Math.asin(28.75 / WR), q = Math.asin(18.75 / WR), up = -Math.PI / 2; const pt = a => [WR * Math.cos(a), WR * Math.sin(a)]; const A = []; for (let i = 0; i <= 120; i++) A.push(up + p + (2 * Math.PI - 2 * p) * i / 120); let first = true; for (const a of A) { if (Math.abs(a - Math.PI) < q - 1e-3) continue; const [z, y] = pt(a); s[first ? 'moveTo' : 'lineTo'](z, y); first = false; } s.closePath();
   const g = new T.ExtrudeGeometry(s, { depth: 1.2, bevelEnabled: false, curveSegments: 1 }); g.translate(0, 0, -0.6); g.rotateY(Math.PI / 2); return g; });
 Object.assign(B, {
   siwafer(g) {
+    const u = g.userData;
     const back = mat('siback', { color: 0x4b525c, metalness: 0.85, roughness: 0.42 }), m = new T.MeshPhysicalMaterial({ metalness: 1, roughness: 0.09, clearcoat: 0.6, clearcoatRoughness: 0.05 }), d = mesh(waferShape(), m), b = mesh(waferShape(), back, -0.9); g.add(d, b);
-    const f = new T.Group(); f.add(box(46, 8, 70, black(), 0, -WY + 4, 0), box(10, 22, 12, black2(), 0, -WY + 18, -22), box(10, 22, 12, black2(), 0, -WY + 18, 22)); g.add(f); g.userData.upd = el => { m.color.set(WAFERS[el.p.film][2]); f.visible = !el.at; };
+    const f = new T.Group(); f.add(box(46, 8, 70, black(), 0, -WY + 4, 0), box(10, 22, 12, black2(), 0, -WY + 18, -22), box(10, 22, 12, black2(), 0, -WY + 18, 22)); g.add(f); g.userData.upd = el => { m.color.set(WAFERS[el.p.film][2]); f.visible = !el.at; const gs = el.p.film === 'Gold squares'; if (gs && !u.sq) { u.sq = new T.Group(); for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) if (Math.hypot(i, j) * 26 < 62 && !(i === 1 && j === -1)) u.sq.add(box(0.5, 16, 16, gold(), 0.8, j * 26, i * 26)); g.add(u.sq); } if (u.sq) u.sq.visible = gs; };
   },
   holder(g) { g.add(box(54, 10, 214, black(), 0, 5, 0), box(4, 3, 206, steel(), 0, 11, 0)); const c = new T.Group(); for (const z of [-50, 50]) c.add(box(30, 12, 22, black2(), 0, 16, z), box(4, 40, 12, black2(), -5, 38, z), box(4, 40, 12, black2(), 5, 38, z), cyl(3, 13, brass(), 0, 52, z, 'x')); g.add(c); g.userData.upd = el => { c.position.z = el.p.u; }; },
-  rack(g) {
-    const pl = mat('rackp', { color: 0x2f6f86, metalness: 0.1, roughness: 0.5 }), top = slotY(SLOTS - 1) + 22; g.add(box(160, 10, 176, black(), 0, 5, 0), box(160, 3, 176, glass(0x9fd6e6, 0.16), 0, top, 0), box(160, 5, 8, pl, 0, top, 84), box(160, 5, 8, pl, 0, top, -84), box(8, 5, 176, pl, -76, top, 0)); for (const s of [-1, 1]) { g.add(box(152, top - 10, 4, glass(0x9fd6e6, 0.2), 0, 10 + (top - 10) / 2, s * 84)); for (const x of [-72, 72]) g.add(box(10, top - 10, 10, pl, x, 10 + (top - 10) / 2, s * 82)); for (let i = 0; i < SLOTS; i++) g.add(box(140, 1.6, 13, black2(), 0, slotY(i) - 2, s * 76)); }
-    g.add(box(4, top - 10, 60, pl, -76, 10 + (top - 10) / 2, 0)); g.add(box(8, 3, 60, mat('haz', { color: 0xf7c600, roughness: 0.6 }), 76, 11, 0));
+  rack(g, el) {
+    const n = slotsOf(el), pl = mat('rackp', { color: 0x2f6f86, metalness: 0.1, roughness: 0.5 }), top = slotY(n - 1, el) + 22, ht = top - 10, m = 10 + ht / 2; g.add(box(160, 10, 176, black(), 0, 5, 0), box(160, 3, 176, glass(0x9fd6e6, 0.16), 0, top, 0), box(160, 5, 8, pl, 0, top, 84), box(160, 5, 8, pl, 0, top, -84), box(8, 5, 176, pl, -76, top, 0)); for (const s of [-1, 1]) { g.add(ub(152, ht, 4, glass(0x9fd6e6, 0.2), 0, m, s * 84)); for (const x of [-72, 72]) g.add(ub(10, ht, 10, pl, x, m, s * 82)); for (let i = 0; i < n; i++) g.add(box(140, 1.6, 13, black2(), 0, slotY(i, el) - 2, s * 76)); }
+    g.add(ub(4, ht, 60, pl, -76, m, 0)); g.add(box(8, 3, 60, mat('haz', { color: 0xf7c600, roughness: 0.6 }), 76, 11, 0)); g.userData.key = q => [q.p.n, q.p.gap].join();
+  },
+  mask(g) {                                      // a frame with a round seat, open on one side for the fork
+    const fr = mat('maskf', { color: 0x8c949b, metalness: 0.75, roughness: 0.4 }), sh = geo('mask', () => { const s = new T.Shape(); s.moveTo(-92, -92); s.lineTo(92, -92); s.lineTo(92, -34); s.lineTo(68, -34); s.absarc(0, 0, 76.2, -Math.asin(34 / 76.2), Math.asin(34 / 76.2), true); s.lineTo(92, 34); s.lineTo(92, 92); s.lineTo(-92, 92); s.closePath(); const q = new T.ExtrudeGeometry(s, { depth: 7, bevelEnabled: false, curveSegments: 60 }); q.rotateX(-Math.PI / 2); return q; }); g.add(mesh(sh, fr, 0, MZ - 5, 0));
+    for (const [x, z] of [[-60, -60], [-60, 60], [60, -60], [60, 60]]) g.add(box(24, 21, 24, black2(), x * 1.33, 20.5, z * 1.33), box(26, 3, 26, fr, x * 0.94, MZ - 2.6, z * 0.94)); g.add(box(184, 3, 184, black(), 0, 9.5, 0), box(6, 1, 60, mat('haz', { color: 0xf7c600, roughness: 0.6 }), 86, 11.4, 0));
+  },
+  xy(g, el) {
+    const { Lx, Ly } = el.p, W = 184; g.add(ub(Lx + W, 3, W * 0.62, black(), 0, 1.5, 0)); for (const z of [-46, 46]) g.add(ub(Lx + W - 6, 2, 6, steel(), 0, 3.8, z)); g.add(box(26, 30, 40, black2(), -(Lx + W) / 2 - 14, 15, 0), cyl(14, 26, black(), -(Lx + W) / 2 - 40, 16, 0, 'x'));
+    const c = new T.Group(); c.add(ub(W * 0.62, 3, Ly + W, black2(), 0, 6, 0)); for (const x of [-46, 46]) c.add(ub(6, 1.6, Ly + W - 6, steel(), x, 7.8, 0)); c.add(box(40, 26, 26, black2(), 0, 16, -(Ly + W) / 2 - 14), cyl(14, 26, black(), 0, 17, -(Ly + W) / 2 - 40, 'z')); g.add(c);
+    const p = new T.Group(); p.add(ub(W, 2.6, W, mat('plate', { color: 0x59636e, metalness: 0.7, roughness: 0.42 }), 0, 9.7, 0)); for (const x of [-75, -25, 25, 75]) for (const z of [-75, -25, 25, 75]) p.add(cyl(2.8, 0.3, dark(), x, 11.1, z)); for (const x of [-1, 1]) p.add(box(3, 2.8, W, mat('haz', { color: 0xf7c600, roughness: 0.6 }), x * (W / 2 - 1.5), 9.7, 0)); g.add(p);
+    g.userData.upd = q => { const t = plateOf(q); c.position.x = t.x; p.position.set(t.x, 0, t.y); }; g.userData.key = q => [q.p.Lx, q.p.Ly].join();
+  },
+  motor(g) {                                     // a hollow motor: the light goes through the middle
+    const m = new T.Group(); m.add(mesh(geo('mring', () => { const s = new T.Shape(); s.absarc(0, 0, 27, 0, 7, false); const h = new T.Path(); h.absarc(0, 0, 15.5, 0, 7, true); s.holes.push(h); const q = new T.ExtrudeGeometry(s, { depth: 14, bevelEnabled: false, curveSegments: 40 }); q.rotateY(Math.PI / 2); return q; }), black2(), 5, H, 0), box(16, 34, 40, black(), 13, H - 4, 42), cyl(9, 30, black2(), 13, H - 4, 72, 'z'), box(1, 10, 22, mat('haz', { color: 0xf7c600, roughness: 0.6 }), 21.4, H - 4, 42)); const d = new T.Group(); d.position.set(19.4, H, 0); d.add(box(1, 8, 2, white(), 0, 21, 0)); for (let i = 1; i < 12; i++) { const a = i * Math.PI / 6, q = box(0.6, 3, 0.8, steel(), 0, Math.cos(a) * 23, Math.sin(a) * 23); q.rotation.x = a; d.add(q); } m.add(d); g.add(m); const ps = new T.Group(); post(ps, H - 27, 12); g.add(ps); g.userData.upd = el => { ps.visible = !el.mo; d.rotation.x = -el.p.v * deg; };
   },
   slide(g, el) {
     const L = el.p.L, W = PLATE[1]; g.add(box(L + PLATE[0] + 16, 5, W - 12, black(), 0, 2.5, 0)); for (const z of [-34, 34]) g.add(box(L + PLATE[0] + 10, 3, 6, steel(), 0, 5.5, z)); g.add(cyl(2.6, L + PLATE[0], steel(), 0, 5.4, 0, 'x'), box(30, 34, 46, black2(), -(L + PLATE[0]) / 2 - 22, 17, 0), cyl(17, 34, black(), -(L + PLATE[0]) / 2 - 52, 18, 0, 'x'));
@@ -117,8 +134,6 @@ Object.assign(B, {
   }
 });
 
-// boxes that can have any size: one shape, stretched
-const ub = (w, h, d, m, x, y, z) => { const o = box(1, 1, 1, m, x, y, z); o.scale.set(w, h, d); return o; };
 const alu = () => mat('alu', { color: 0xc6cacd, metalness: 0.75, roughness: 0.42 }), slot = () => mat('slot', { color: 0x3a3f45, metalness: 0.5, roughness: 0.6 });
 function profile(g, L, x, y, z, ax) {             // 40 × 40 aluminium profile with its grooves, along x, y or z
   const d = v => ax === 'x' ? [L, v, v] : ax === 'y' ? [v, L, v] : [v, v, L]; g.add(ub(...d(40), alu(), x, y, z)); const t = 0.5, w = 8; for (const s of [-1, 1]) { const o = 20 + t / 2 - 0.1; if (ax !== 'x') g.add(ub(t, ax === 'y' ? L - 1 : w, ax === 'z' ? L - 1 : w, slot(), x + s * o, y, z)); if (ax !== 'y') g.add(ub(ax === 'x' ? L - 1 : w, t, ax === 'z' ? L - 1 : w, slot(), x, y + s * o, z)); if (ax !== 'z') g.add(ub(ax === 'x' ? L - 1 : w, ax === 'y' ? L - 1 : w, t, slot(), x, y, z + s * o)); }
@@ -134,7 +149,7 @@ Object.assign(B, {
   bridge(g, { p }) { profile(g, p.L, 0, p.h + 20, 0, 'z'); for (const s of [-1, 1]) { profile(g, p.h, 0, p.h / 2, s * (p.L / 2 - 20), 'y'); g.add(ub(60, 6, 48, black(), 0, 3, s * (p.L / 2 - 20))); } g.userData.key = q => [q.p.L, q.p.h].join(); },
   bar(g, { p }) { profile(g, p.L, 0, p.z + 20, 0, 'x'); g.userData.key = q => [q.p.L, q.p.z].join(); },
   post(g, { p }) { const c = cyl(1, 1, steel(), 0, p.h / 2, 0); c.scale.set(p.d / 2, p.h, p.d / 2); g.add(c, cyl(p.d / 2 + 11, 8, black(), 0, 4, 0)); g.userData.key = q => [q.p.h, q.p.d].join(); },
-  oshelf(g, { p }) { g.add(ub(p.D, 12, p.L, mat('oplate', { color: 0x30353c, metalness: 0.5, roughness: 0.5 }), 0, p.h + 6, 0), ub(p.D + 1, 3, p.L + 1, alu(), 0, p.h + 6, 0)); for (const i of [-1, 1]) for (const j of [-1, 1]) profile(g, p.h, i * (p.D / 2 - 20), p.h / 2, j * (p.L / 2 - 20), 'y'); g.userData.key = q => [q.p.L, q.p.D, q.p.h].join(); },
+  oshelf(g, { p }) { g.add(ub(p.D, 11, p.L, glass(0x8fa3b0, 0.22), 0, p.h + 6, 0), ub(p.D, 12, 8, black2(), 0, p.h + 6, p.L / 2 - 4), ub(p.D, 12, 8, black2(), 0, p.h + 6, 4 - p.L / 2), ub(8, 12, p.L, black2(), p.D / 2 - 4, p.h + 6, 0), ub(8, 12, p.L, black2(), 4 - p.D / 2, p.h + 6, 0)); for (const i of [-1, 1]) for (const j of [-1, 1]) profile(g, p.h, i * (p.D / 2 - 20), p.h / 2, j * (p.L / 2 - 20), 'y'); g.userData.key = q => [q.p.L, q.p.D, q.p.h].join(); },
   pipe(g, { p }) { const t = mesh(geo('pipe', () => { const q = new T.CylinderGeometry(20, 20, 1, 36, 1, true); q.rotateZ(Math.PI / 2); return q; }), mat('pipe', { color: 0x8d959b, metalness: 0.7, roughness: 0.4, side: T.DoubleSide, transparent: true, opacity: 0.55 }), 0, H, 0); t.scale.x = p.L; g.add(t); for (const s of [-1, 1]) { const r = ring(21, 2.6, black()); r.position.x = s * p.L / 2; g.add(r); } g.userData.key = q => q.p.L; },
   thing(g, { p }) { const m = mat('thing' + p.c, { color: COL[p.c] || COL.Grey, metalness: 0.15, roughness: 0.55 }); g.add(ub(p.w, p.h, p.d, m, 0, p.z + p.h / 2, 0)); const e = new T.LineSegments(geo('edge1', () => new T.EdgesGeometry(new T.BoxGeometry(1, 1, 1))), M.edge || (M.edge = new T.LineBasicMaterial({ color: 0x0c0e11, transparent: true, opacity: 0.55 }))); e.scale.set(p.w, p.h, p.d); e.position.set(0, p.z + p.h / 2, 0); g.add(e); g.userData.key = q => [q.p.w, q.p.d, q.p.h, q.p.z, q.p.c].join(); }
 });
@@ -142,16 +157,17 @@ const hb = (w, h, d, x, y, z) => { const q = new T.BoxGeometry(w, h, d); q.trans
 // places where a click takes these parts: not the empty space under a bridge
 const HITG = { bridge: ({ p }) => [hb(46, 46, p.L, 0, p.h + 20, 0), ...[-1, 1].map(s => hb(60, p.h, 46, 0, p.h / 2, s * (p.L / 2 - 20)))], bar: ({ p }) => [hb(p.L, 46, 46, 0, p.z + 20, 0)], post: ({ p }) => [hb(p.d + 12, p.h, p.d + 12, 0, p.h / 2, 0), hb(p.d + 24, 10, p.d + 24, 0, 5, 0)], oshelf: ({ p }) => [hb(p.D, 14, p.L, 0, p.h + 6, 0), ...[-1, 1].flatMap(i => [-1, 1].map(j => hb(44, p.h, 44, i * (p.D / 2 - 20), p.h / 2, j * (p.L / 2 - 20))))], pipe: ({ p }) => [hb(p.L, 46, 46, 0, H, 0)], thing: ({ p }) => [hb(p.w, p.h, p.d, 0, p.z + p.h / 2, 0)] };
 export { size };
-const HIT = { siwafer: () => [14, 150, 150, 0], holder: () => [56, 42, 206, 21], rack: () => [164, 162, 178, 81], slide: e => [e.p.L + 130, 13, 112, 6.5], robot: () => [130, 190, 130, 95] };
+const HIT = { siwafer: () => [14, 150, 150, 0], holder: () => [56, 42, 206, 21], rack: e => [164, slotY(slotsOf(e) - 1, e) + 28, 178, (slotY(slotsOf(e) - 1, e) + 28) / 2], mask: () => [184, 38, 184, 19], motor: () => [26, 62, 100, H, 13], xy: e => [e.p.Lx + 184, 12, e.p.Ly + 184, 6], slide: e => [e.p.L + 130, 13, 112, 6.5], robot: () => [130, 190, 130, 95] };
 export function build(el) { const g = new T.Group(); B[el.type](g, el); g.userData.type = el.type; const [a, b] = size(el.type), hit = new T.Mesh(geo(`hit${a},${b}`, () => new T.BoxGeometry(a, 104, b)), M.hit || (M.hit = new T.MeshBasicMaterial({ visible: false }))); hit.position.set(el.type === 'mirror' || el.type === 'oap' ? -8 : 0, 52, 0); if (HIT[el.type]) { const [w, h, d, y, x = 0] = HIT[el.type](el); hit.geometry = geo(`hb${w},${h},${d}`, () => new T.BoxGeometry(w, h, d)); hit.position.set(x, y, 0); } if (HITG[el.type]) { hit.geometry = mergeGeometries(HITG[el.type](el)); hit.position.set(0, 0, 0); } hit.userData.hit = 1; g.add(hit); g.userData.hitbox = hit; place(g, el); return g; }
-const mx = new T.Matrix4();
+const mx = new T.Matrix4(), qt = new T.Quaternion(), AY = new T.Vector3(0, 1, 0), AZ = new T.Vector3(0, 0, 1);
 export function place(g, el) {
   if (el.type === 'siwafer') { const w = el.w3 || { p: [el.x, WY, el.y], X: [1, 0, 0], Y: [0, 1, 0] }, v = a => new T.Vector3(...a); g.position.set(...w.p); g.quaternion.setFromRotationMatrix(mx.makeBasis(v(w.X), v(w.Y), v(cross(w.X, w.Y)))); g.userData.upd?.(el); return; }
   if (el.w3 && el.at?.k === 'robot') { const w = el.w3, v = a => new T.Vector3(...a); g.scale.y = 1; g.position.set(...w.p); g.quaternion.setFromRotationMatrix(mx.makeBasis(v(w.X), v(w.Y), v(cross(w.X, w.Y)))); g.userData.upd?.(el); return; }
-  hang(g, el); g.position.set(el.x, el.up ? 2 * H : 0, el.y); g.rotation.set(0, -(el.a + (el.p.fine || 0) * 0.0573) * deg, 0); const u = g.userData; if (u.slide) { u.car.position.x = u.slide(el); u.hitbox.position.x = u.slide(el); } u.upd?.(el); if (u.key) { const k = u.key(el); if (u.kv === undefined) u.kv = k; else if (u.kv !== k) u.stale = 1; } }
-// a part held from above is drawn upside down around the beam, with a rod up to the bar
-function hang(g, el) {
-  const u = g.userData; g.scale.y = el.up ? -1 : 1; if (!el.up) { if (u.rod) u.rod.visible = false; return; } if (!u.rod) { u.rod = new T.Group(); u.rod.add(cyl(6, 1, steel(), 0, 0, 0), box(36, 6, 36, black(), 0, 0, 0), cyl(6, 1, red(), 0, 0, 0)); g.add(u.rod); }
-  const top = el.sup || 330, L = Math.max(1, top - 2 * H), [a, b, c] = u.rod.children; u.rod.visible = true; a.visible = !!el.sup; c.visible = !el.sup; for (const r of [a, c]) { r.scale.y = L; r.position.y = -L / 2; } b.position.y = -L + 3.2; b.visible = !!el.sup;
+  // height and tilt: the part turns around the middle of its optic, with its own post; a stand holds the end of the post
+  const F = footOf(el); g.scale.y = el.up ? -1 : 1; g.position.set(F.x, F.z, F.y); g.rotation.set(0, 0, 0); g.quaternion.setFromAxisAngle(AY, -(el.a + (el.p.fine || 0) * 0.0573) * deg).multiply(qt.setFromAxisAngle(AZ, (el.tilt || 0) * deg)); stand(g, el, F); const u = g.userData; if (u.slide) { u.car.position.x = u.slide(el); u.hitbox.position.x = u.slide(el); } u.upd?.(el); if (u.key) { const k = u.key(el); if (u.kv === undefined) u.kv = k; else if (u.kv !== k) u.stale = 1; } }
+// what holds the end of the post: a steel post from the table (or from the shelf below), or a rod from the bar above
+function stand(g, el, F) {
+  const u = g.userData, need = !el.mo && (el.up || F.z > (el.base || 0) + 1); if (!need) { if (u.stand) u.stand.visible = false; return; } if (!u.stand) { const s = u.stand = new T.Group(); s.matrixAutoUpdate = false; s.add(cyl(6, 1, steel(), 0, 0, 0), box(40, 8, 40, black(), 0, 0, 0), cyl(6, 1, red(), 0, 0, 0), box(26, 24, 26, black2(), 0, 0, 0)); g.add(s); }
+  const s = u.stand, [rod, foot, bad, clamp] = s.children, a = el.up ? F.z : el.base || 0, b = el.up ? el.sup || F.z + 190 : F.z, L = Math.max(1, b - a), ok = !el.up || !!el.sup; s.visible = true; rod.visible = ok; bad.visible = !ok; for (const q of [rod, bad]) { q.scale.y = L; q.position.y = a + L / 2; } foot.visible = ok; foot.position.y = el.up ? b - 4 : a + 4; clamp.visible = !!el.tilt && Math.abs(el.tilt) !== 180; clamp.position.y = F.z; g.updateMatrix(); s.matrix.copy(g.matrix).invert().multiply(mx.makeTranslation(F.x, 0, F.y));
 }
 export { T };

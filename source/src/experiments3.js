@@ -55,3 +55,42 @@ export const ROBOTS = [
       { t: 'Put a <b>beam pipe</b> between the two tables, on the beam, so nobody walks into the light. Then in the Room tab open the <b>build plan</b>.', hint: 'The pipe is in Parts, under Bars and objects. Make it as long as the space.', ok: c => c.has('pipe') && c.flag.plan }],
     see: 'The plan gives every part a number, its hole on the table and its angle. Print it and take it to the lab. What the simulation does not know: cables, how much the bars bend and vibrate, the weight, and how much room your hands need to turn the knobs. Leave at least 50 mm around what you must touch.', course: null }
 ];
+// ---------- light that goes up and down, and the computer
+const Q = (type, id, x, y, a, p, label, o) => P(type, id, x, y, a, p, label, o);
+// a beam that comes from the laser, goes up, crosses, comes down on a flat wafer; what is reflected goes into a detector above
+export const ABOVE = [Q('hene', 'laser', -250, -150, 90, { P: 5, pol: 0 }, 'HeNe'), Q('mirror', 'M1', -250, 150, 270, {}, 'M1 up', { tilt: 45 }), Q('mirror', 'M2', -250, 150, 0, {}, 'M2 across', { z: 394, tilt: -45 }), Q('lens', 'L1', -50, 150, 0, { f: 500 }, 'f = 500', { z: 394 }), Q('mirror', 'M3', 200, 150, 180, {}, 'M3 down', { z: 394, tilt: -47, up: true }), Q('oshelf', 'top', 225, 150, 0, { L: 580, D: 500, h: 600 }, 'Shelf above')];
+export const COMPUTER = [
+  { id: 'turn', g: 'auto', name: 'The computer turns a polariser', time: '7 min', tag: 'Rotation motor, first program',
+    intro: 'Two polarisers, and nobody knows how the second one is turned. You put a motor on the first, and the computer looks for the angle where the most light passes.',
+    els: [P('hene', 'laser', -450, 0, 0, { P: 5, pol: 0 }, 'HeNe'), P('qwp', 'QWP', -250, 0, 0, { t: 45 }, 'λ/4'), P('pol', 'P1', -75, 0, 0, { t: 0 }, 'Polariser 1'), P('pol', 'P2', 125, 0, 0, { t: 37 }, 'Polariser 2'), P('meter', 'meter', 350, 0, 180, {}, 'Power meter'), P('motor', 'mot', -75, 175, 0, { v: 0, sp: 60, pr: 0.02 }, 'Motor')],
+    inst: { open: ['data'] },
+    steps: [
+      { t: 'Drag the <b>Motor</b> onto <b>Polariser 1</b> and let go: it sits on the mount.', ok: c => c.el('mot').mo?.id === 'P1' },
+      { t: 'Click the motor. In its panel write 90 and press <b>Go</b>. It needs a little time: here you also choose its speed and its precision.', ok: c => c.flag.go && Math.abs(c.p('P1', 't') - 90) < 2 },
+      { t: 'Open the tab <b>Program</b>, and in <b>Ready programs</b> choose Turn a motor and measure. Press <b>Run</b>.', hint: 'It is a Repeat over 37 angles, with a Measure inside.', ok: c => c.auto >= 1 && c.data >= 30 },
+      { t: 'Now choose the program <b>Go to the maximum, then measure</b>. Write from −90 to 90, and run it. At what angle does the motor stop?', ask: { unit: '°', ok: v => Math.abs(v - 37) < 2 || Math.abs(v + 143) < 2, yes: 'Right, 37°: the two axes are parallel there.', no: 'Not that one. Click the motor after the program has finished and read its angle.' } },
+      { t: 'Write your own: move the motor to 0, then <b>Look for</b> the angle where the light goes below 1 mW, then measure 50 points.', hint: 'Add a step: Move. Then Look for, with “the point below” and 0.001. Then Measure.', ok: c => c.auto >= 3 && c.steps.some(s => s.t === 'find' && s.goal === 'below') }],
+    see: 'The light that passes follows the square of the cosine of the angle between the two axes. The program does not know this law: it moves, reads and decides. This is what the software of a real lab does all day.', course: 'Photonics and Radiometry' },
+  { id: 'above', g: 'auto', name: 'Light from above', time: '7 min', tag: 'Mirrors that send the beam up and down',
+    intro: 'A wafer that lies flat needs light from above. Every part has a height and a tilt: a mirror tilted by 45° sends the beam up, another one sends it across, a third one sends it down.',
+    els: [P('hene', 'laser', -250, -150, 90, { P: 5, pol: 0 }, 'HeNe'), P('mirror', 'M1', -250, 150, 270, {}, 'M1'), P('mirror', 'M2', -250, 150, 0, {}, 'M2 above', { z: 330, tilt: -45 }), P('mirror', 'M3', 200, 150, 180, {}, 'M3 above', { z: 330, tilt: -30, up: true }), P('oshelf', 'top', 200, 150, 0, { L: 560, D: 380, h: 520 }, 'Shelf above'), P('mask', 'mask', 200, 150, 0, {}, 'Mask'), W('W1', 'Gold', 'mask', 'mask'), P('meter', 'PM', 475, 150, 180, {}, 'Power meter')],
+    inst: { open: [] },
+    steps: [
+      { t: 'Click <b>M1</b>. In its panel press <b>45° up</b>: the beam goes up to M2, which stands above it, and then across.', ok: c => Math.abs((c.el('M1').tilt || 0) - 45) < 1 },
+      { t: 'The beam arrives on <b>M3</b>, but M3 does not send it onto the wafer. Click M3, and in <b>Aim at…</b> choose the wafer W1.', hint: 'You can also change its tilt until the red spot is on the wafer.', ok: c => c.lit('W1') },
+      { t: 'Turn the view with the buttons at the top right, and look at the light from the side. The wafer reflects it back up.', ok: c => c.time > 6 },
+      { t: 'Catch the reflected light. Tilt M3 to <b>−47°</b>: the beam arrives at 4° from the vertical, and it comes back beside M3. Raise the <b>Power meter</b> to 400 mm, press <b>Flat, looks down</b>, and move it until it reads more than 3 mW.', hint: 'With M3 at −47° the spot on the wafer is 21 mm to the right of the middle. The reflected beam goes further to the right: at 400 mm of height it is 46 mm from M3, at the same depth.', ok: c => c.P('PM') > 3e-3 && c.el('PM').z > 100 }],
+    see: 'Two mirrors that lift the beam are called a periscope. In space the polarisation turns together with the beam, if the second mirror sends it to another side: the simulation computes this too. In a real lab, a beam that travels upwards is dangerous for the eyes: always cover it.', course: null },
+  { id: 'map', g: 'auto', name: 'The computer draws a map', time: '8 min', tag: 'XY stage, mask, program',
+    intro: 'A flat wafer with small gold squares lies in a mask, on a stage with two motors. The light arrives from above and does not move. The stage moves the wafer under it, the computer measures point after point, and a picture appears.',
+    els: [...ABOVE, P('xy', 'xy', 225, 150, 0, { px: 75, py: 75, sp: 200 }, 'XY stage'), P('mask', 'mask', 225, 150, 0, {}, 'Mask', { on: { id: 'xy', x: 0, y: 0, a: 0 } }), W('W1', 'Gold squares', 'mask', 'mask'), P('pd', 'PD', 254, 150, 0, { R: 1e3 }, 'Detector', { z: 450, tilt: -90, up: true })],
+    inst: { open: ['data'] },
+    steps: [
+      { t: 'Click the <b>XY stage</b> and send x to 100 with <b>Go</b>. The mask and the wafer move with it, the light stays where it is.', ok: c => c.flag.go && Math.abs(c.p('xy', 'px') - 75) > 5 },
+      { t: 'Open <b>Program</b>, choose <b>Map with the XY stage</b> and press <b>Run</b>. The map grows while the stage moves.', ok: c => c.auto >= 1 && c.data >= 400 },
+      { t: 'The bright squares are gold, the dark part is silicon. One square is missing near the centre. Point at the map: at which x and y of the stage is the hole?', ask: { opts: ['x 101, y 101', 'x 49, y 101', 'x 101, y 49', 'x 49, y 49'], ok: v => v === HOLE, yes: 'Right. A defect like this is what such a machine looks for.', no: 'Not that one. The numbers on the two sides of the map are the positions of the stage.' } },
+      { t: 'Make a finer map of that corner: change <b>from</b>, <b>to</b> and <b>positions</b> of the two Repeat, and run it again.', ok: c => c.auto >= 2 },
+      { t: 'Your turn: before the map, add a <b>Look for</b> that brings the detector to its maximum by moving its angle, its height or a mirror.', ok: c => c.auto >= 3 && c.steps.some(s => s.t === 'find') }],
+    see: 'This is a scanning microscope: the light does not move, the sample does. The smallest detail you can see is the size of the spot, and the time is the number of points times the time of one point. Twice finer means four times longer.', course: 'Semiconductor Photonics' }
+];
+const HOLE = 'x 101, y 101';

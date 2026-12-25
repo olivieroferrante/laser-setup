@@ -6,9 +6,9 @@ An optical table in the browser. You put lasers, mirrors, lenses, crystals and d
 
 ## What is in it
 
-- 74 parts, on as many tables as you want (up to 12, each with its size and its place): from the HeNe to the amplified femtosecond laser, fibres, cavities, crystals that make new colours, samples, photomultipliers, and now 6 inch silicon wafers, wafer shelves, a robot arm and a long slide that carries other parts
+- 77 parts, on as many tables as you want (up to 12, each with its size and its place): from the HeNe to the amplified femtosecond laser, fibres, cavities, crystals that make new colours, samples, photomultipliers, and now 6 inch silicon wafers, wafer shelves, a robot arm and a long slide that carries other parts
 - An oscilloscope (from 10 ms down to 1 ns per division), a lock-in amplifier, a spectrum analyser, a beam camera that can count single photons, spectrometers with absorbance and ratio, a power meter, and a scan recorder that makes fits
-- 30 guided experiments in seven chapters: beams, waves, detectors and noise, short pulses, materials, wafers and robots, and how to prepare a real setup. The steps tick themselves, and some of them ask you for a number that you must measure. Four samples are a mystery
+- 33 guided experiments in eight chapters: beams, waves, detectors and noise, short pulses, materials, wafers and robots, motors and computer, and how to prepare a real setup. The steps tick themselves, and some of them ask you for a number that you must measure. Four samples are a mystery
 - An empty table
 
 ## Prepare a real setup
@@ -21,6 +21,17 @@ Open the tab **Room** on the left (on the phone, at the bottom).
 - **Build plan:** a drawing to scale with every part numbered, and the list with hole, distances and angle. You can print it or save it.
 - **Bars and objects**, in the parts: bridge, metal bar, steel post, shelf above, beam pipe, and "Any object", a box with the size you want.
 - **Upside down:** in the panel of a part, "Held from: above". It hangs from the bridge, bar or shelf that is over it. The optics are drawn like in a mirror, so the light does the same as before.
+
+## Light in space
+
+Every small part has a **height** and a **tilt**, in its panel. "45° up" on a mirror sends the beam up, "45° down" sends it down, "Flat" puts a lens, a filter, a detector in a vertical beam. A post appears by itself from the table, or a rod from the bar above. "Aim at…" works in space too. The polarisation turns with the beam, as it does in a real periscope.
+
+## Motors and computer
+
+- **Motors:** the XY stage, the long slide, the delay stage, and the Rotation motor, that you drag onto a polariser, a wave plate or any other part. Each has a speed and a precision. In the panel: write a position and press Go.
+- **Tab Program** (key X): one list of steps for the whole lab. Move (to a position, and wait until it arrives), Measure (as many points as you want, with name and error), Scan, Look for (a maximum, a minimum, or the point where the signal goes above or below a value), Wait for a value, Robot, Wait, Turn on or off, Repeat (some times, for many positions, for every wafer of a shelf), Only if.
+- **Program graph:** a line, or a map if there are two Repeat, one inside the other. You can save values and picture.
+- **Wafer mask:** the wafer lies flat in it and cannot move. Put it on the XY stage. **Wafer shelf:** from 1 to 25 slots.
 
 ## Moving around
 
@@ -59,7 +70,7 @@ Typical values, chosen by hand, good to learn from but not to cite:
 - How much light each wafer reflects, and the response times of the films, the shape of the THz pulse, the strength of the water lines, the magnets
 - The gain of the titanium-sapphire and of the parametric crystal, the white light in the sapphire, the spectra of the dyes and of the powders
 
-Left out: astigmatism, thick lenses, aberrations, reflections from the faces of lenses, and the heating of the parts. The robot does not feel the other parts: its arm can pass through them. The check "Does it fit?" does not know cables, weight, how much bars bend, or the room your hands need.
+Left out: astigmatism, thick lenses, aberrations, reflections from the faces of lenses, and the heating of the parts. The posts and the mounts do not stop the light (but "Does it fit?" tells you if a post stands in the beam). The robot does not feel the other parts: its arm can pass through them. The check "Does it fit?" does not know cables, weight, how much bars bend, or the room your hands need.
 
 ## Put it on GitHub Pages
 
@@ -72,6 +83,7 @@ The readable code is in `source`. In that folder: `npm install`, then `node buil
 - `src/parts.js`: every part, with its physics. To add one, copy a similar block here and its drawing in `src/models.js`
 - `src/trace.js`: follows the beams. `src/detect.js`: detectors and noise. `src/thz.js`: THz
 - `src/robot.js`: joints, movements and program of the arm. `src/attach.js`: which part stands on which. `src/robotui.js`: its panel
+- `src/frames.js`: height and tilt, light in space. `src/auto.js`: the program of the computer, `src/autoui.js`: its tab. `src/drive.js`: the motors
 - `src/room.js`: tables, meter, what holds what. `src/roomui.js`: the tab Room and the build plan. `src/size.js`: size of every part
 - `src/experiments.js`, `src/experiments2.js`, `src/experiments3.js`: the guided experiments
-- `test.mjs`: compares the physics with known formulas (`node test.mjs`). `testr.mjs` does the same for the robot and the slide, `testm.mjs` for the tables and the meter
+- `test.mjs`: compares the physics with known formulas (`node test.mjs`). `testr.mjs` does the same for the robot and the slide, `testm.mjs` for the tables and the meter, `test3.mjs` for the light in space, `testa.mjs` for the program and the motors
