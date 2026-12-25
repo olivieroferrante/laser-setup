@@ -15,7 +15,10 @@ export function collect(hits, a, weight = () => 1) {
   } return Math.max(0, I);
 }
 // picture on the camera: returns intensity on a W×H grid, W/mm²
+// the colours of a lamp that fall on the same place count as one beam
+const merge = hits => { if (!hits.some(h => h.r.slice)) return hits; const M = new Map(), out = []; for (const h of hits) { if (!h.r.slice) { out.push(h); continue; } const k = [h.s, h.v, wOf(h.r)].map(v => Math.round(v * 10)).join(); let q = M.get(k); if (!q) { M.set(k, q = { ...h, r: { ...h.r, P: 0, coh: 'lamp' + k } }); out.push(q); } q.r.P += h.r.P; } return out; };
 export function image(hits, half, W, H) {
+  hits = merge(hits);
   const out = new Float32Array(W * H), px = 2 * half / W, b = hits.slice().sort((x, y) => y.r.P - x.r.P).slice(0, 5).map(h => { const w = wOf(h.r), R = ROf(h.r), k = 2 * Math.PI / lmm(h.r.lam); return { ...h, w, R, k, A: Math.sqrt(2 * h.r.P / Math.PI) / w, ph: PHI(h.r) }; }), pairs = [];
   for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) { const g = cx.mul(gammaOf(b[i].r, b[j].r), jdot(b[i].r.J, b[j].r.J)); if (cx.abs(g) > 1e-4) pairs.push([i, j, g]); }
   if (b[0]?.r.mask) { const q = b[0], m = q.r.mask, B = Math.max(1e-3, Math.abs(m.B)), l = lmm(q.r.lam), sc = Math.PI / (l * B), col = new Float64Array(W), wy = Math.hypot(m.h, l * B / (Math.PI * m.h) * 1.1); for (let x = 0; x < W; x++) { let s = 0; for (let j = 0; j < 5; j++) { const X = (x + (j + 0.5) / 5 - W / 2) * px - q.s, u = sc * m.a * X, v = sc * m.d * X, e = Math.abs(u) < 1e-6 ? 1 : (Math.sin(u) / u) ** 2, sv = Math.sin(v), g = Math.abs(sv) < 1e-6 ? 1 : (Math.sin(m.n * v) / (m.n * sv)) ** 2; s += e * g / 5; } col[x] = s; } const A = q.r.P * m.n * m.a / (l * B) * Math.SQRT2 / (Math.sqrt(Math.PI) * wy); for (let y = 0; y < H; y++) { const Y = (H / 2 - y - 0.5) * px - q.v, g = A * Math.exp(-2 * Y * Y / (wy * wy)); for (let x = 0; x < W; x++) out[y * W + x] = g * col[x]; } return out; }
@@ -29,7 +32,7 @@ export function image(hits, half, W, H) {
 export function spectrumOf(hits, l0, l1, n, res = 0.9) {
   const S = new Float64Array(n), G = new Map(); for (const h of hits) { const k = h.r.coh; if (!G.has(k)) G.set(k, []); G.get(k).push(h); }
   for (const g of G.values()) { const r = g[0].r, w0 = 2 * Math.PI * C / lmm(r.lam);          // rad/fs
-    for (let i = 0; i < n; i++) { const l = l0 + (l1 - l0) * (i + 0.5) / n; if (!r.tau || r.bw === 10) { const s = r.bw ? Math.hypot(r.bw * (r.bw === 10 ? 0.9 : 0.6), res) : res; const e = Math.exp(-(((l - r.lam) / s) ** 2)); if (e > 1e-9) for (const h of g) S[i] += h.r.P * e / s; continue; }
+    for (let i = 0; i < n; i++) { const l = l0 + (l1 - l0) * (i + 0.5) / n; if (!r.tau || r.bw === 10) { const s = r.bw ? Math.hypot(r.bw * (r.bw === 10 || r.slice ? 0.9 : 0.6), res) : res; const e = Math.exp(-(((l - r.lam) / s) ** 2)); if (e > 1e-9) for (const h of g) S[i] += h.r.P * e / s; continue; }
       if (r.tau > 1e5) { const e = Math.exp(-(((l - r.lam) / res) ** 2)); for (const h of g) S[i] += h.r.P * e / res; continue; } const dw = 2 * Math.PI * C / lmm(l) - w0, e = Math.exp(-(dw * dw) * r.tau * r.tau / (4 * Math.LN2)); if (e < 1e-9) continue; let re = 0, im = 0;
       for (const h of g) { const p = PHI(h.r) + dw * (h.r.gl - r.gl) / C + h.r.gdd / 2 * dw * dw, a = Math.sqrt(h.r.P * e); re += a * Math.cos(p); im += a * Math.sin(p); } S[i] += (re * re + im * im) * r.tau / 40; } }
   return S;

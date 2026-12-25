@@ -6,9 +6,9 @@ An optical table in the browser. You put lasers, mirrors, lenses, crystals and d
 
 ## What is in it
 
-- 77 parts, on as many tables as you want (up to 12, each with its size and its place): from the HeNe to the amplified femtosecond laser, fibres, cavities, crystals that make new colours, samples, photomultipliers, and now 6 inch silicon wafers, wafer shelves, a robot arm and a long slide that carries other parts
+- 85 parts, on as many tables as you want (up to 12, each with its size and its place): from the HeNe to the amplified femtosecond laser, fibres, cavities, crystals that make new colours, samples, photomultipliers, and now 6 inch silicon wafers, wafer shelves, a robot arm and a long slide that carries other parts
 - An oscilloscope (from 10 ms down to 1 ns per division), a lock-in amplifier, a spectrum analyser, a beam camera that can count single photons, spectrometers with absorbance and ratio, a power meter, and a scan recorder that makes fits
-- 33 guided experiments in eight chapters: beams, waves, detectors and noise, short pulses, materials, wafers and robots, motors and computer, and how to prepare a real setup. The steps tick themselves, and some of them ask you for a number that you must measure. Four samples are a mystery
+- 36 guided experiments in nine chapters: beams, waves, detectors and noise, short pulses, materials, wafers and robots, motors and computer, fibres with a lamp and a THz laser, and how to prepare a real setup. The steps tick themselves, and some of them ask you for a number that you must measure. Four samples are a mystery
 - An empty table
 
 ## Prepare a real setup
@@ -25,6 +25,12 @@ Open the tab **Room** on the left (on the phone, at the bottom).
 ## Light in space
 
 Every small part has a **height** and a **tilt**, in its panel. "45° up" on a mirror sends the beam up, "45° down" sends it down, "Flat" puts a lens, a filter, a detector in a vertical beam. A post appears by itself from the table, or a rod from the bar above. "Aim at…" works in space too. The polarisation turns with the beam, as it does in a real periscope.
+
+## Lamp, fibre cables, THz laser
+
+- **White lamp:** halogen, halogen with deuterium, xenon or white LED. All colours, no polarisation, a beam that opens fast.
+- **Fibre cable:** a cable with two ends. Select it and click the first part, then the second; or choose the two ends in its panel. It goes in the White lamp, LED, Laser diode, White laser, Fibre collimator, Fibre splitter, spectrometers, photodiodes and Power meter. You choose the core (single mode, polarisation keeping, 50, 200, 600 µm), the glass (High-OH or Low-OH) and the length.
+- **THz laser:** one frequency, continuous. With it: THz lens, Wire grid, THz camera. The Pyroelectric detector and the Power meter see it too.
 
 ## Motors and computer
 
@@ -83,7 +89,8 @@ The readable code is in `source`. In that folder: `npm install`, then `node buil
 - `src/parts.js`: every part, with its physics. To add one, copy a similar block here and its drawing in `src/models.js`
 - `src/trace.js`: follows the beams. `src/detect.js`: detectors and noise. `src/thz.js`: THz
 - `src/robot.js`: joints, movements and program of the arm. `src/attach.js`: which part stands on which. `src/robotui.js`: its panel
+- `src/fibre.js`: fibre cables and lamps, `src/drape.js`: how a cable hangs, `src/experiments4.js`: their guided experiments
 - `src/frames.js`: height and tilt, light in space. `src/auto.js`: the program of the computer, `src/autoui.js`: its tab. `src/drive.js`: the motors
 - `src/room.js`: tables, meter, what holds what. `src/roomui.js`: the tab Room and the build plan. `src/size.js`: size of every part
 - `src/experiments.js`, `src/experiments2.js`, `src/experiments3.js`: the guided experiments
-- `test.mjs`: compares the physics with known formulas (`node test.mjs`). `testr.mjs` does the same for the robot and the slide, `testm.mjs` for the tables and the meter, `test3.mjs` for the light in space, `testa.mjs` for the program and the motors
+- `test.mjs`: compares the physics with known formulas (`node test.mjs`). `testr.mjs` does the same for the robot and the slide, `testm.mjs` for the tables and the meter, `test3.mjs` for the light in space, `testa.mjs` for the program and the motors, `testf.mjs` for lamp, fibres and THz laser

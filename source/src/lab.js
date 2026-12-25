@@ -1,4 +1,4 @@
-import { PARTS, isVolt, isSpec } from './parts.js';
+import { PARTS, isVolt, isSpec, isCam } from './parts.js';
 import { evaluate } from './detect.js';
 import { tablesOf, measOf, keep, one } from './room.js';
 import { EXPERIMENTS } from './experiments.js';
@@ -29,11 +29,11 @@ export const lab = {
   add(type, x, y, a = null) {
     this.mark(); const D = PARTS[type]; let id; do id = type + this.n++; while (this.el(id)); const k = this.els.filter(e => e.type === type).length + 1;
     const e = { id, type, x, y, a: a ?? ({ mirror: 45, bs: 45, dich: 45, chirped: 45, ito: 135, oap: 135, magnet: 135, pbs: 45, grating: 160, retro: 180, piezo: 180, block: 180, card: 180, concave: 180, fibin: 180, oxide: 135, siwafer: 90 }[type] ?? (D.group === 'Detect' ? 180 : 0)), p: { ...D.def }, label: D.name + (k > 1 ? ' ' + k : '') }; ready(e); const on = this.el(this.sel); this.els.push(e); if (type === 'siwafer' && on?.type === 'rack' && freeSlot(this.els, on) >= 0) e.at = { k: 'rack', id: on.id, slot: freeSlot(this.els, on) }; else if (type === 'siwafer' && ['holder', 'mask'].includes(on?.type) && !inSlot(this.els, on.id)) e.at = { k: on.type, id: on.id, slot: 0 }; if (type === 'motor' && on) { e.x = on.x; e.y = on.y; attachMotor(this.els, e); } ride(this.els, e); follow(this.els);
-    if (D.det) for (const [i, t] of [['scope', isVolt(e)], ['lock', isVolt(e)], ['cam', type === 'cam'], ['spec', isSpec(e)], ['meter', type === 'meter']]) { const q = this.inst[i]; const key = i === 'scope' || i === 'lock' ? 'a' : 'd'; if (t && !this.el(q[key])) { q[key] = id; const op = i === 'lock' ? null : i; if (op && !this.inst.open.includes(op)) this.inst.open.push(op); } }
+    if (D.det) for (const [i, t] of [['scope', isVolt(e)], ['lock', isVolt(e)], ['cam', isCam(e)], ['spec', isSpec(e)], ['meter', type === 'meter']]) { const q = this.inst[i]; const key = i === 'scope' || i === 'lock' ? 'a' : 'd'; if (t && !this.el(q[key])) { q[key] = id; const op = i === 'lock' ? null : i; if (op && !this.inst.open.includes(op)) this.inst.open.push(op); } }
     if (type === 'chopper' && !this.el(this.inst.lock.ref)) this.inst.lock.ref = id; this.sel = id; this.dirty = true; this.emit('load'); return e;
   },
   remove(id) { this.mark(); this.els.filter(e => e.at?.id === id).forEach((w, i) => { delete w.at; if (w.type === 'siwafer') w.a = 90; delete w.w3; delete w.air; [w.x, w.y] = keep(this.env.tables, w.x + i * 25, w.y, 60); }); this.env.meas = this.env.meas.filter(m => m.a.id !== id && m.b.id !== id); this.els = this.els.filter(e => e.id !== id); if (this.sel === id) this.sel = null; this.dirty = true; this.emit('load'); },
-  copy(id) { const e = this.el(id); if (!e) return; const c = this.add(e.type, ...keep(this.env.tables, e.x + 50, e.y + 50, 20), e.a); for (const k of ['up', 'z', 'tilt']) if (e[k]) c[k] = e[k]; c.p = clone(e.p); if (e.type === 'robot') { c.pts = clone(e.pts); c.pose = clone(e.pose); } ride(this.els, c); this.dirty = true; this.emit('load'); },
+  copy(id) { const e = this.el(id); if (!e) return; const c = this.add(e.type, ...keep(this.env.tables, e.x + 50, e.y + 50, 20), e.a); for (const k of ['up', 'z', 'tilt']) if (e[k]) c[k] = e[k]; c.p = clone(e.p); if (e.type === 'cable') c.p.a = c.p.b = ''; if (e.type === 'robot') { c.pts = clone(e.pts); c.pose = clone(e.pose); } ride(this.els, c); this.dirty = true; this.emit('load'); },
   select(id) { if (this.sel === id) return; this.sel = id; this.emit('select'); },
   // a new angle or place: a part on a slide stays on it as long as it is over its plate
   put(e, k, v) { if (e.at) { const o = this.el(e.at.id); if (k !== 'a' || e.at.k !== 'holder' || !o) return; e = o; } if (k === 'z' || k === 'tilt') { if (v === (k === 'z' ? 70 : 0)) delete e[k]; else e[k] = v; return; } e[k] = v; ride(this.els, e); },

@@ -20,6 +20,9 @@ const slab = (mat, d, f) => {                    // transmission of a plate with
   return cx.div(cx.mul(t, p), cx.sub(one, rt));
 };
 const air = (L, f) => { let a = 0, ph = 0; for (const [f0, s] of LINES) { const g = 0.0045, x = (f - f0) / g; const l = s * L * 0.0035 / (1 + x * x); a += l; ph += l * x; } return cx.exp([-a, -ph]); };
+// one single frequency, for a continuous THz laser: share of the power that goes through, and the phase
+export const slabCW = (mat, d, f) => { const t = slab(mat, d, f); return [t[0] * t[0] + t[1] * t[1], Math.atan2(t[1], t[0])]; };
+export const airCW = (L, f) => { const a = air(L, f); return a[0] * a[0] + a[1] * a[1]; };
 const cache = new Map();
 export function thzWave(filters) {
   const key = filters.map(f => f.join(':')).join('|'); if (cache.has(key)) return cache.get(key);

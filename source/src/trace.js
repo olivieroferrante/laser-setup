@@ -1,6 +1,8 @@
 import { deg, advance, wOf } from './optics.js';
 import { PARTS } from './parts.js';
 import { follow } from './attach.js';
+import { airCW } from './thz.js';
+import { plugged, send, arrive, fromSource } from './fibre.js';
 import { one, exit, tableAt } from './room.js';
 import { WORLD, H, dot, along, unit, is3d, frameOf, world, into, solids, faces } from './frames.js';
 const ONE = one();
@@ -15,13 +17,14 @@ function plates(els, segs, frame) {
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 // Follow every beam until it is absorbed or leaves the table.
 export function trace(els, env = {}, closed = null) {
-  follow(els); for (const e of els) if (e.type === 'siwafer') e.info = null; const three = env.three || els.some(is3d), Fs = new Map(), frame = el => { let F = Fs.get(el.id); if (!F) Fs.set(el.id, F = frameOf(el)); return F; }, flat = segmentsOf(els), segs = three ? plates(els, flat, frame) : flat, beams = [], dets = new Map(), waiting = new Map(), stack = [], spots = [], lost = []; let cur = null;
+  follow(els); for (const e of els) if (['siwafer', 'cable', 'fcoll'].includes(e.type)) e.info = null; const three = env.three || els.some(is3d), Fs = new Map(), frame = el => { let F = Fs.get(el.id); if (!F) Fs.set(el.id, F = frameOf(el)); return F; }, flat = segmentsOf(els), segs = three ? plates(els, flat, frame) : flat, beams = [], dets = new Map(), waiting = new Map(), stack = [], spots = [], lost = []; let cur = null;
   const seen = (r, L, x) => { if (!three) return x; const [P, d] = world(r), Q = along(P, d, L); return { ...x, r0: { ...r, x: P[0], y: P[1], v: P[2] - H, dx: d[0], dy: d[1], vs: d[2] }, x2: Q[0], y2: Q[1] }; };
-  const T = { env, els, mem: {}, frame: el => three ? frame(el) : undefined, three, closed: el => !!closed && closed.has(el.id), emit: r => { if (r.P > r.cut && r.P > 1e-19 && r.depth < 60) stack.push(r); }, detect: (el, r, h) => { if (!dets.has(el.id)) dets.set(el.id, []); dets.get(el.id).push({ r: { ...r }, s: h.s, v: r.v, sl: r.dx * h.ux + r.dy * h.uy, sv: r.vs }); },
+  const T = { env, els, mem: {}, frame: el => three ? frame(el) : undefined, three, closed: el => !!closed && closed.has(el.id), emit: r => { if (r.P > r.cut && r.P > 1e-19 && r.depth < 60) stack.push(r); }, detect: (el, r, h) => { if (!dets.has(el.id)) dets.set(el.id, []); const P = r.cw && env.humid ? r.P * airCW(r.airL || 0, r.cw) : r.P; dets.get(el.id).push({ r: { ...r, P }, s: h.s, v: r.v, sl: r.dx * h.ux + r.dy * h.uy, sv: r.vs }); },
+    send: (r, el, key, how) => send(T, r, el, key, how), port: (el, key, r) => arrive(T, el, key, r), isDet: el => !!PARTS[el.type].det,
     jump: (a, b) => { if (three) { const [P] = world(a), [Q] = world(b), L = Math.hypot(...sub(Q, P)) || 1e-9, d = unit(sub(Q, P)); beams.push({ r0: { ...a, x: P[0], y: P[1], v: P[2] - H, dx: d[0], dy: d[1], vs: d[2] }, x2: Q[0], y2: Q[1], L, n: 1 }); } else beams.push({ r0: { ...a }, x2: b.x, y2: b.y, L: Math.hypot(a.x - b.x, a.y - b.y), n: 1 }); }, inside: (r, L, n) => { beams.push(seen(r, L, { r0: { ...r }, x2: r.x + r.dx * L, y2: r.y + r.dy * L, L, n })); const o = r.opl; advance(r, L); r.opl = o + L * n; r.gl = o + L * n; } };
-  for (const el of els) if (PARTS[el.type].emit && !el.off) for (const r of PARTS[el.type].emit(el)) { if (three) r.F = frame(el); stack.push(r); }
+  for (const el of els) if (PARTS[el.type].emit && !el.off) { const c = plugged(els, el.id); for (const r of PARTS[el.type].emit(el)) { if (c) { send(T, r, el, '', fromSource); continue; } if (three) r.F = frame(el); stack.push(r); } }
   let guard = 0;
-  while (guard++ < 5000) {
+  while (guard++ < 9000) {
     if (!stack.length) {                         // all the free beams are done: now the crystals where several beams meet
       let pick = null; for (const [id, w] of waiting) { const m = Math.min(...w.hits.map(x => x.r.gl)); if (!pick || m < pick.m) pick = { id, w, m }; } if (!pick) break;
       waiting.delete(pick.id); PARTS[pick.w.el.type].join(pick.w.hits.map(x => ({ r: { ...x.r, depth: x.r.depth + 1 }, h: x.h })), pick.w.el, T); continue;
@@ -37,7 +40,7 @@ export function trace(els, env = {}, closed = null) {
     let edge = false; if (!hit) { L = exit(env.tables || ONE, r); edge = true; }
     const r0 = { ...r }; advance(r, L); if (r.mask) r.mask = { ...r.mask, B: r.mask.B + L * r.mask.D }; if (r.kind === 'thz') r.airL = (r.airL || 0) + L; beams.push({ r0, x2: r.x, y2: r.y, L, n: 1, edge }); if (edge) { if (r.P > 1e-3 && r.kind !== 'thz') lost.push(r); continue; }
     }
-    r.depth++; const q = hit.q, e3 = r.hit3, h = { s: hit.s, cos: hit.c, front: hit.c < 0, tag: q.tag, nx: q.nx, ny: q.ny, ux: q.ux, uy: q.uy }; delete r.hit3; if (q.F && q.nx !== undefined) h.cos = r.dx * q.nx + r.dy * q.ny; spots.push({ s: hit.s, n3: e3?.[1], x: e3 ? e3[0][0] : r.x, y: e3 ? e3[0][1] : r.y, v: e3 ? e3[0][2] - H : r.v, P: r.P, lam: r.lam, w: wOf(r), el: q.el, tag: q.tag, nx: q.nx, ny: q.ny, front: h.front });
+    r.depth++; const q = hit.q, e3 = r.hit3, h = { s: hit.s, cos: hit.c, front: hit.c < 0, tag: q.tag, nx: q.nx, ny: q.ny, ux: q.ux, uy: q.uy }; delete r.hit3; if (q.F && q.nx !== undefined) h.cos = r.dx * q.nx + r.dy * q.ny; spots.push({ s: hit.s, n3: e3?.[1], x: e3 ? e3[0][0] : r.x, y: e3 ? e3[0][1] : r.y, v: e3 ? e3[0][2] - H : r.v, P: r.P, lam: r.lam, slice: r.slice, w: wOf(r), el: q.el, tag: q.tag, nx: q.nx, ny: q.ny, front: h.front });
     if (q.tag === 'body') continue; const D = PARTS[q.el.type];
     if (D.defer) { if (!waiting.has(q.el.id)) waiting.set(q.el.id, { el: q.el, hits: [] }); waiting.get(q.el.id).hits.push({ r: { ...r }, h }); } else D.hit(r, q.el, h, T);
   }

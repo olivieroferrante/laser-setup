@@ -1,5 +1,6 @@
 // Who is standing on whom. A part can sit on a slide (el.on), a wafer can be in a shelf, in a holder or on a robot (el.at).
 // follow() puts every carried part where its carrier is. It uses only numbers, so it can be tested without graphics.
+import { tidy } from './fibre.js';
 const D = Math.PI / 180;
 export const WR = 75, WY = 95, slotsOf = o => o.p?.n || 5, slotY = (i, o) => 30 + i * (o?.p?.gap || 26), MZ = 36;       // radius of a 6 inch wafer, height of its centre when it stands, slots of a shelf
 export const PLATE = [120, 110];                                          // plate of the slide, mm
@@ -13,12 +14,13 @@ export const plateOf = s => s.type === 'xy' ? { x: s.p.px - s.p.Lx / 2, y: s.p.p
 export const carries = s => s?.type === 'slide' || s?.type === 'xy';
 // what a motor can turn: the axis of a polariser or of a wave plate, otherwise the whole part
 export const turnKey = h => PARTT.has(h.type) ? 't' : 'a'; export const PARTT = new Set(['pol', 'hwp', 'qwp', 'faraday', 'bbo']);
-export const canRide = e => !['slide', 'xy', 'robot', 'rack', 'siwafer', 'hene', 'green', 'amp', 'qsw', 'fs', 'white', 'spechr', 'post', 'bar', 'bridge', 'oshelf', 'pipe', 'thing'].includes(e.type) && !e.up && !e.mo && e.at?.k !== 'robot';
+export const canRide = e => !['cable', 'lamp', 'qcl', 'fsplit', 'slide', 'xy', 'robot', 'rack', 'siwafer', 'hene', 'green', 'amp', 'qsw', 'fs', 'white', 'spechr', 'post', 'bar', 'bridge', 'oshelf', 'pipe', 'thing'].includes(e.type) && !e.up && !e.mo && e.at?.k !== 'robot';
 // direction of the tool (d) and of the face of the wafer (n) from heading, tilt and roll
 export function axes(q) { const [ch, sh] = cs(q.h), [ce, se] = cs(q.e), [cr, sr] = cs(q.r), d = [ce * ch, se, ce * sh], u = [-se * ch, ce, -se * sh], v = cross(d, u); return { d, n: [0, 1, 2].map(i => u[i] * cr + v[i] * sr) }; }
 export function toolWorld(rb) { const [x, z] = toWorld(rb, rb.pose.x, rb.pose.z); return { x, y: rb.pose.y, z, h: rb.pose.h + rb.a, e: rb.pose.e, r: rb.pose.r }; }
 export const toolLocal = (rb, q) => { const [x, z] = toLocal(rb, q.x, q.z); return { x, y: q.y, z, h: q.h - rb.a, e: q.e, r: q.r }; };
 export function follow(els) {
+  tidy(els);
   let by = null; const get = id => (by ||= new Map(els.map(e => [e.id, e]))).get(id);
   for (const e of els) if (e.on) { const s = get(e.on.id); if (!carries(s)) { delete e.on; continue; } const q = plateOf(s); [e.x, e.y] = toWorld(s, q.x + e.on.x, q.y + e.on.y); e.a = s.a + e.on.a; }
   // a motor sits on its part. Who moved last decides: the motor, or somebody who turned the part by hand

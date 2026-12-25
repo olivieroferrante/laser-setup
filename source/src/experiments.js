@@ -1,3 +1,4 @@
+import { FIBRES } from './experiments4.js';
 import { wOf, w0Of, ROf, tauOf } from './optics.js';
 import { MORE } from './experiments2.js';
 import { ROBOTS, COMPUTER } from './experiments3.js';
@@ -154,6 +155,6 @@ const BASE = [
     intro: 'Nothing on it, and all the parts on the shelf. Build what you want. The lab saves your table by itself.',
     els: [], inst: { open: [] }, steps: [], see: null, course: null }
 ];
-export const CHAPTERS = [['beams', 'Beams'], ['waves', 'Waves'], ['detect', 'Detectors and noise'], ['pulses', 'Short pulses'], ['matter', 'Materials'], ['robots', 'Wafers and robots'], ['auto', 'Motors and computer'], ['build', 'Prepare a real setup'], ['end', 'Your own']];
-const ORDER = ['first', 'telescope', 'waist', 'malus', 'isolator', 'rainbow', 'fibre', 'michelson', 'slits', 'coherence', 'fabry', 'photodiode', 'noise', 'lockin', 'faint', 'speed', 'shg', 'autoco', 'amplify', 'opa', 'bottle', 'oxide', 'pump', 'moke', 'thz', 'powder', 'arm', 'slide', 'batch', 'turn', 'above', 'map', 'plan', 'empty'];
-export const EXPERIMENTS = ORDER.map(id => [...BASE, ...MORE, ...ROBOTS, ...COMPUTER].find(e => e.id === id));
+export const CHAPTERS = [['beams', 'Beams'], ['waves', 'Waves'], ['detect', 'Detectors and noise'], ['pulses', 'Short pulses'], ['matter', 'Materials'], ['fibres', 'Fibres, lamp and THz laser'], ['robots', 'Wafers and robots'], ['auto', 'Motors and computer'], ['build', 'Prepare a real setup'], ['end', 'Your own']];
+const ORDER = ['first', 'telescope', 'waist', 'malus', 'isolator', 'rainbow', 'fibre', 'michelson', 'slits', 'coherence', 'fabry', 'photodiode', 'noise', 'lockin', 'faint', 'speed', 'shg', 'autoco', 'amplify', 'opa', 'bottle', 'oxide', 'pump', 'moke', 'thz', 'powder', 'cable', 'reflect', 'qcl', 'arm', 'slide', 'batch', 'turn', 'above', 'map', 'plan', 'empty'];
+export const EXPERIMENTS = ORDER.map(id => [...BASE, ...MORE, ...ROBOTS, ...COMPUTER, ...FIBRES].find(e => e.id === id));

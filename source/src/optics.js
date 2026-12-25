@@ -33,9 +33,10 @@ export function gvd(g, lam) {                   // fs² per mm
 }
 
 // ---- Gaussian beams.  A beam carries z (distance after its waist) and zR (Rayleigh range), both in mm.
+// m2 says how many times faster than a perfect beam it opens (1 for a laser, hundreds for a lamp).
 export const lmm = lam => lam * 1e-6;
-export const wOf = b => Math.sqrt(lmm(b.lam) * (b.z * b.z + b.zR * b.zR) / (Math.PI * b.zR));
-export const w0Of = b => Math.sqrt(lmm(b.lam) * b.zR / Math.PI);
+export const wOf = b => Math.sqrt((b.m2 || 1) * lmm(b.lam) * (b.z * b.z + b.zR * b.zR) / (Math.PI * b.zR));
+export const w0Of = b => Math.sqrt((b.m2 || 1) * lmm(b.lam) * b.zR / Math.PI);
 export const ROf = b => Math.abs(b.z) < 1e-9 ? Infinity : (b.z * b.z + b.zR * b.zR) / b.z;
 export function focusQ(b, f) {                  // thin lens or curved mirror of focal length f
   const d = b.z * b.z + b.zR * b.zR, re = b.z / d - 1 / f, im = b.zR / d;   // 1/q = 1/R + i λ/πw²

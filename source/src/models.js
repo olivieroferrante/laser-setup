@@ -91,6 +91,22 @@ function cryst(g, m, r) { post(g, H - 16); g.add(ring(12, 3.4, r, 0), box(2.4, 1
 function rail(g, L, w, cross) { const x = cross ? 0 : -L / 2; g.add(box(cross ? w : L + 40, 12, cross ? L + 60 : w, black(), x, 6, 0)); if (!cross) for (const z of [-w * 0.3, w * 0.3]) g.add(box(L + 34, 3, 3, steel(), x, 13, z)); if (!cross) g.add(cyl(8, 26, black2(), -L - 30, 10, 0, 'x')); }
 function carriage(g, w, x = 0) { const c = new T.Group(); c.add(box(44, 7, w * 0.92, black2(), x - 2, 17, 0)); c.add(cyl(6, H - 44, steel(), x + 2, 20 + (H - 44) / 2, 0)); g.add(c); g.userData.car = c; return c; }
 
+// ---------- lamp, THz laser, fibres
+Object.assign(B, {
+  lamp(g) {
+    g.add(box(96, 70, 74, black(), -10, 58, 0), box(98, 6, 76, white(), -10, 36, 0)); for (let i = 0; i < 9; i++) g.add(box(3, 6, 66, black2(), -48 + i * 9.5, 96, 0)); for (const x of [-46, 26]) g.add(box(14, 23, 60, black2(), x, 11.5, 0));
+    g.add(cyl(21, 18, black2(), 46, H, 0, 'x'), ring(20, 2.4, steel(), 55)); const m = new T.MeshBasicMaterial({ color: 0xfff1d0, toneMapped: false }), d = cyl(17, 2, m, 55.4, H, 0, 'x', 17, 40); d.castShadow = false; g.add(d); g.userData.upd = el => m.color.set(el.off || !el.p.P ? 0x3a4046 : { 'Halogen': 0xffdca0, 'White LED': 0xf2f6ff, 'Xenon': 0xeef4ff }[el.p.k] || 0xffe8c4);
+  },
+  qcl(g) {
+    g.add(box(130, 62, 78, white(), -4, 61, 0), box(131, 8, 79, blue(), -4, 40, 0), cyl(30, 34, steel(), -24, 109, 0), cyl(33, 5, black2(), -24, 128, 0), cyl(8, 26, steel(), 30, 104, 0), cyl(11, 4, brass(), 30, 118, 0), cyl(22, 7, steel(), 62, H, 0, 'x'), cyl(16, 2, mat('tpx', { color: 0xdfe4e2, roughness: 0.5 }), 66, H, 0, 'x')); for (const x of [-52, 44]) g.add(box(18, 30, 70, black(), x, 15, 0)); sticker(g, 26, 34, 92.4, 24, 'y');
+  },
+  tlens(g) { thin(g, mat('tpx2', { color: 0xe4e8e6, roughness: 0.35, transparent: true, opacity: 0.8 }), 25.4, 5, black2()); const l = mesh(lensShape(false, 25.4), mat('tpx2', {}), 1, H, 0); g.add(l); },
+  wire(g) { thin(g, glass(0xc9d2d8, 0.12), 25.4, 1, black2()); const w = new T.Group(); for (let i = -11; i <= 11; i++) { const y = i * 2.1, L = 2 * Math.sqrt(Math.max(1, 24.6 ** 2 - y * y)); const b = box(1, 1, 1, steel(), 0, y, 0); b.scale.set(0.7, 0.45, L); b.castShadow = false; w.add(b); } w.position.y = H; g.add(w); g.userData.upd = el => { w.rotation.x = (el.p.t - 90) * deg; }; },
+  tcam(g) { g.add(box(42, 40, 40, white(), 0, H, 0), box(43, 5, 41, blue(), 0, H + 12, 0), cyl(17, 6, black(), 20, H, 0, 'x'), cyl(13, 1, mat('bolo', { color: 0x3a2d18, metalness: 0.8, roughness: 0.15 }), 22.6, H, 0, 'x')); post(g, H - 20); },
+  fcoll(g) { post(g, H - 21, -3); g.add(box(7, 38, 38, black(), -3, H, 0), box(5, 38, 38, black2(), -11, H, 0)); for (const [y, z] of [[13, -13], [-13, 13]]) g.add(cyl(1.5, 12, brass(), -14, H + y, z, 'x'), cyl(4.4, 9, black(), -23, H + y, z, 'x', 4.4, 14)); g.add(cyl(9, 22, steel(), 0, H, 0, 'x'), cyl(6.5, 1.4, glass(0xe8f4ff, 0.6), 11, H, 0, 'x'), cyl(4, 6, brass(), -13, H, 0, 'x')); },
+  fsplit(g) { g.add(box(52, 20, 38, blue(), 0, 14, 0), box(53, 3, 39, black(), 0, 5, 0)); for (const [x, z] of [[-30, 0], [30, -11], [30, 11]]) g.add(cyl(4, 9, brass(), x, 18, z, 'x')); const l = box(26, 0.6, 2, white(), -9, 24.2, 0), a = box(18, 0.6, 2, white(), 13, 24.2, -5.5), b = box(18, 0.6, 2, white(), 13, 24.2, 5.5); a.rotation.y = 0.6; b.rotation.y = -0.6; g.add(l, a, b); },
+  cable(g) { void g; }
+});
 // boxes that can have any size: one shape, stretched
 const ub = (w, h, d, m, x, y, z) => { const o = box(1, 1, 1, m, x, y, z); o.scale.set(w, h, d); return o; };
 const waferShape = () => geo('wafer6', () => {    // flats: 57.5 mm at the bottom, 37.5 mm on the left
@@ -157,7 +173,7 @@ const hb = (w, h, d, x, y, z) => { const q = new T.BoxGeometry(w, h, d); q.trans
 // places where a click takes these parts: not the empty space under a bridge
 const HITG = { bridge: ({ p }) => [hb(46, 46, p.L, 0, p.h + 20, 0), ...[-1, 1].map(s => hb(60, p.h, 46, 0, p.h / 2, s * (p.L / 2 - 20)))], bar: ({ p }) => [hb(p.L, 46, 46, 0, p.z + 20, 0)], post: ({ p }) => [hb(p.d + 12, p.h, p.d + 12, 0, p.h / 2, 0), hb(p.d + 24, 10, p.d + 24, 0, 5, 0)], oshelf: ({ p }) => [hb(p.D, 14, p.L, 0, p.h + 6, 0), ...[-1, 1].flatMap(i => [-1, 1].map(j => hb(44, p.h, 44, i * (p.D / 2 - 20), p.h / 2, j * (p.L / 2 - 20))))], pipe: ({ p }) => [hb(p.L, 46, 46, 0, H, 0)], thing: ({ p }) => [hb(p.w, p.h, p.d, 0, p.z + p.h / 2, 0)] };
 export { size };
-const HIT = { siwafer: () => [14, 150, 150, 0], holder: () => [56, 42, 206, 21], rack: e => [164, slotY(slotsOf(e) - 1, e) + 28, 178, (slotY(slotsOf(e) - 1, e) + 28) / 2], mask: () => [184, 38, 184, 19], motor: () => [26, 62, 100, H, 13], xy: e => [e.p.Lx + 184, 12, e.p.Ly + 184, 6], slide: e => [e.p.L + 130, 13, 112, 6.5], robot: () => [130, 190, 130, 95] };
+const HIT = { cable: () => [96, 14, 96, 7], fsplit: () => [66, 30, 44, 15], siwafer: () => [14, 150, 150, 0], holder: () => [56, 42, 206, 21], rack: e => [164, slotY(slotsOf(e) - 1, e) + 28, 178, (slotY(slotsOf(e) - 1, e) + 28) / 2], mask: () => [184, 38, 184, 19], motor: () => [26, 62, 100, H, 13], xy: e => [e.p.Lx + 184, 12, e.p.Ly + 184, 6], slide: e => [e.p.L + 130, 13, 112, 6.5], robot: () => [130, 190, 130, 95] };
 export function build(el) { const g = new T.Group(); B[el.type](g, el); g.userData.type = el.type; const [a, b] = size(el.type), hit = new T.Mesh(geo(`hit${a},${b}`, () => new T.BoxGeometry(a, 104, b)), M.hit || (M.hit = new T.MeshBasicMaterial({ visible: false }))); hit.position.set(el.type === 'mirror' || el.type === 'oap' ? -8 : 0, 52, 0); if (HIT[el.type]) { const [w, h, d, y, x = 0] = HIT[el.type](el); hit.geometry = geo(`hb${w},${h},${d}`, () => new T.BoxGeometry(w, h, d)); hit.position.set(x, y, 0); } if (HITG[el.type]) { hit.geometry = mergeGeometries(HITG[el.type](el)); hit.position.set(0, 0, 0); } hit.userData.hit = 1; g.add(hit); g.userData.hitbox = hit; place(g, el); return g; }
 const mx = new T.Matrix4(), qt = new T.Quaternion(), AY = new T.Vector3(0, 1, 0), AZ = new T.Vector3(0, 0, 1);
 export function place(g, el) {
