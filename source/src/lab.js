@@ -1,22 +1,22 @@
 import { PARTS, isVolt, isSpec } from './parts.js';
 import { evaluate } from './detect.js';
-import { TABLE } from './trace.js';
+import { tablesOf, measOf, keep, one } from './room.js';
 import { EXPERIMENTS } from './experiments.js';
 import { clamp, deg } from './optics.js';
 import { follow, ride, canRide, freeSlot, inSlot } from './attach.js';
-import { HOME, reach, runs } from './robot.js';
+import { homeOf, lenOf, reach, runs } from './robot.js';
 // The state of the lab: what is on the table, how the room is, what the instruments show.
 const clone = o => JSON.parse(JSON.stringify(o));
 const INST = () => ({ open: [], scope: { a: '', b: '', tdiv: 5e-4, va: 0.5, vb: 0.5, ac: false, avg: false }, lock: { a: '', b: '', ref: '', tau: 0.1 }, scan: { el: '', k: '', a: 0, b: 1, n: 200, src: 'dc', d: '' }, cam: { d: '' }, sa: { a: '' }, spec: { d: '', l0: 350, l1: 950 }, meter: { d: '' } });
 // a robot always has a pose it can reach, a list of positions and a program
-function ready(e) { if (e.type === 'robot') { const q = e.pose; if (!q || !['x', 'y', 'z', 'h', 'e', 'r'].every(k => Number.isFinite(q[k])) || !reach(q)) e.pose = { ...HOME }; if (!Array.isArray(e.pts)) e.pts = []; if (!Array.isArray(e.prog)) e.prog = []; } return e; }
+function ready(e) { if (e.type === 'robot') { e.p = { ...PARTS.robot.def, ...e.p }; e.tl = lenOf(e); const q = e.pose; if (!q || !['x', 'y', 'z', 'h', 'e', 'r'].every(k => Number.isFinite(q[k])) || !reach(q, lenOf(e))) e.pose = homeOf(e); if (!Array.isArray(e.pts)) e.pts = []; if (!Array.isArray(e.prog)) e.prog = []; } return e; }
 export const lab = {
-  results: [],   els: [], env: { lights: false, humid: false, vib: false, eyes: false }, inst: INST(), exp: 'first', sel: null, ev: null, dirty: true, undo: [], redo: [], n: 1, flags: {}, t0: 0, preset: [],
+  results: [],   els: [], env: { lights: false, humid: false, vib: false, eyes: false, tables: one(), meas: [] }, inst: INST(), exp: 'first', sel: null, ev: null, dirty: true, undo: [], redo: [], n: 1, flags: {}, t0: 0, preset: [],
   listeners: new Set(), on(f) { this.listeners.add(f); }, emit(what) { for (const f of this.listeners) f(what); },
   el(id) { return this.els.find(e => e.id === id); },
-  snap() { return clone({ els: this.els.map(({ info, jit, w3, ...e }) => e), env: this.env, inst: this.inst, exp: this.exp }); },
+  snap() { return clone({ els: this.els.map(({ info, jit, w3, air, sup, hold, gw, ...e }) => e), env: this.env, inst: this.inst, exp: this.exp }); },
   mark() { this.undo.push(this.snap()); if (this.undo.length > 80) this.undo.shift(); this.redo.length = 0; },
-  restore(s) { runs.clear(); this.els = clone(s.els).map(ready); follow(this.els); this.env = { ...this.env, ...s.env }; const d = INST(); for (const k in d) d[k] = Array.isArray(d[k]) ? s.inst?.[k] ?? d[k] : { ...d[k], ...(s.inst?.[k] || {}) }; this.inst = d; this.exp = s.exp || 'empty'; if (!this.el(this.sel)) this.sel = null; this.dirty = true; this.emit('load'); },
+  restore(s) { runs.clear(); this.els = clone(s.els).map(ready); follow(this.els); this.env = { ...this.env, ...clone(s.env || {}), tables: tablesOf(s.env?.tables), meas: measOf(s.env?.meas) }; const d = INST(); for (const k in d) d[k] = Array.isArray(d[k]) ? s.inst?.[k] ?? d[k] : { ...d[k], ...(s.inst?.[k] || {}) }; this.inst = d; this.exp = s.exp || 'empty'; if (!this.el(this.sel)) this.sel = null; this.dirty = true; this.emit('load'); },
   back() { if (!this.undo.length) return false; this.redo.push(this.snap()); this.restore(this.undo.pop()); return true; },
   forward() { if (!this.redo.length) return false; this.undo.push(this.snap()); this.restore(this.redo.pop()); return true; },
   load(id) {
@@ -29,11 +29,11 @@ export const lab = {
     if (D.det) for (const [i, t] of [['scope', isVolt(e)], ['lock', isVolt(e)], ['cam', type === 'cam'], ['spec', isSpec(e)], ['meter', type === 'meter']]) { const q = this.inst[i]; const key = i === 'scope' || i === 'lock' ? 'a' : 'd'; if (t && !this.el(q[key])) { q[key] = id; const op = i === 'lock' ? null : i; if (op && !this.inst.open.includes(op)) this.inst.open.push(op); } }
     if (type === 'chopper' && !this.el(this.inst.lock.ref)) this.inst.lock.ref = id; this.sel = id; this.dirty = true; this.emit('load'); return e;
   },
-  remove(id) { this.mark(); this.els.filter(e => e.at?.id === id).forEach((w, i) => { delete w.at; w.a = 90; w.x = clamp(w.x + i * 25, -700, 700); w.y = clamp(w.y, -360, 360); }); this.els = this.els.filter(e => e.id !== id); if (this.sel === id) this.sel = null; this.dirty = true; this.emit('load'); },
-  copy(id) { const e = this.el(id); if (!e) return; const c = this.add(e.type, clamp(e.x + 50, -TABLE.w / 2 + 20, TABLE.w / 2 - 20), clamp(e.y + 50, -TABLE.h / 2 + 20, TABLE.h / 2 - 20), e.a); c.p = clone(e.p); if (e.type === 'robot') { c.pts = clone(e.pts); c.pose = clone(e.pose); } ride(this.els, c); this.dirty = true; this.emit('load'); },
+  remove(id) { this.mark(); this.els.filter(e => e.at?.id === id).forEach((w, i) => { delete w.at; if (w.type === 'siwafer') w.a = 90; delete w.w3; delete w.air; [w.x, w.y] = keep(this.env.tables, w.x + i * 25, w.y, 60); }); this.env.meas = this.env.meas.filter(m => m.a.id !== id && m.b.id !== id); this.els = this.els.filter(e => e.id !== id); if (this.sel === id) this.sel = null; this.dirty = true; this.emit('load'); },
+  copy(id) { const e = this.el(id); if (!e) return; const c = this.add(e.type, ...keep(this.env.tables, e.x + 50, e.y + 50, 20), e.a); if (e.up) c.up = true; c.p = clone(e.p); if (e.type === 'robot') { c.pts = clone(e.pts); c.pose = clone(e.pose); } ride(this.els, c); this.dirty = true; this.emit('load'); },
   select(id) { if (this.sel === id) return; this.sel = id; this.emit('select'); },
   // a new angle or place: a part on a slide stays on it as long as it is over its plate
-  put(e, k, v) { if (e.type === 'siwafer' && e.at) { const o = this.el(e.at.id); if (k !== 'a' || e.at.k !== 'holder' || !o) return; e = o; } e[k] = v; ride(this.els, e); },
+  put(e, k, v) { if (e.at) { const o = this.el(e.at.id); if (k !== 'a' || e.at.k !== 'holder' || !o) return; e = o; } e[k] = v; ride(this.els, e); },
   set(id, k, v) { const e = this.el(id); if (!e) return; if (k === 'x' || k === 'y' || k === 'a') this.put(e, k, v); else e.p[k] = v; PARTS[e.type].change?.(e); this.dirty = true; this.emit('param'); },
   refresh() { if (this.env.vib) { const t = performance.now() / 1000; this.els.forEach((e, i) => { e.jit = PARTS[e.type].emit ? 0 : 6e-5 * (Math.sin(t * 7.3 + i * 2.1) + 0.7 * Math.sin(t * 17.9 + i * 5.3) + 0.5 * Math.sin(t * 31 + i * 3.7)); }); } else for (const e of this.els) e.jit = 0; this.ev = evaluate(this.els, this.env); this.dirty = false; return this.ev; },
   // angle that sends the first beam arriving on mirror `id` to the part `to`

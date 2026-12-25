@@ -111,7 +111,7 @@ const BASE = [
     see: 'With chirp the wings of the fringes disappear before the signal does: the colours of the two copies no longer match. 20 mm of BK7 give 893 fs², enough to stretch 40 fs to 74 fs. For 100 fs the same glass does almost nothing.', course: null },
   { id: 'pump', g: 'matter', name: 'Pump-probe', time: '7 min', tag: 'You used this at RARA',
     intro: 'A film of the thickness of a virus, and two pulses. The first one (pump) disturbs it, the second (probe) arrives a little later and sees what is left of the disturbance. By changing the delay you film something that lasts a picosecond.',
-    els: [P('fs', 'laser', -600, 0, 0, { P: 300, tau: 80 }, 'fs laser'), P('bs', 'BS', -425, 0, 45, { R: 5 }, '5% probe'),
+    els: [P('fs', 'laser', -612.5, 0, 0, { P: 300, tau: 80 }, 'fs laser'), P('bs', 'BS', -425, 0, 45, { R: 5 }, '5% probe'),
       P('mirror', 'M1', -425, -100, 45), P('retro', 'delay', -200, -87.5, 180, { pos: 50 }, 'Delay'), P('mirror', 'M2', -325, -75, 45), P('mirror', 'M3', -325, -25, -45),
       P('mirror', 'M4', -275, 0, 135), P('mirror', 'M5', -275, 250, -45), P('chopper', 'chop', -175, 250, 0, { f: 1370 }, 'Chopper'), P('mirror', 'M6', -75, 250, 225), P('mirror', 'M7', -75, 0, 45),
       P('lens', 'L1', 75, -12.5, 0, { f: 100 }, 'f = 100'), P('film', 'sample', 175, -12.5, 12, { film: 'GaAs' }, 'Sample'), P('pd', 'PD', 375, 12.5, 180, { R: 1e3 }, 'PD probe'), P('block', 'dump', 375, -37.5, 180, {}, 'Dump'), P('block', 'dump2', 0, -117.5, 31, {}, 'Dump')],
@@ -154,6 +154,6 @@ const BASE = [
     intro: 'Nothing on it, and all the parts on the shelf. Build what you want. The lab saves your table by itself.',
     els: [], inst: { open: [] }, steps: [], see: null, course: null }
 ];
-export const CHAPTERS = [['beams', 'Beams'], ['waves', 'Waves'], ['detect', 'Detectors and noise'], ['pulses', 'Short pulses'], ['matter', 'Materials'], ['robots', 'Wafers and robots'], ['end', 'Your own']];
-const ORDER = ['first', 'telescope', 'waist', 'malus', 'isolator', 'rainbow', 'fibre', 'michelson', 'slits', 'coherence', 'fabry', 'photodiode', 'noise', 'lockin', 'faint', 'speed', 'shg', 'autoco', 'amplify', 'opa', 'bottle', 'oxide', 'pump', 'moke', 'thz', 'powder', 'arm', 'slide', 'batch', 'empty'];
+export const CHAPTERS = [['beams', 'Beams'], ['waves', 'Waves'], ['detect', 'Detectors and noise'], ['pulses', 'Short pulses'], ['matter', 'Materials'], ['robots', 'Wafers and robots'], ['build', 'Prepare a real setup'], ['end', 'Your own']];
+const ORDER = ['first', 'telescope', 'waist', 'malus', 'isolator', 'rainbow', 'fibre', 'michelson', 'slits', 'coherence', 'fabry', 'photodiode', 'noise', 'lockin', 'faint', 'speed', 'shg', 'autoco', 'amplify', 'opa', 'bottle', 'oxide', 'pump', 'moke', 'thz', 'powder', 'arm', 'slide', 'batch', 'plan', 'empty'];
 export const EXPERIMENTS = ORDER.map(id => [...BASE, ...MORE, ...ROBOTS].find(e => e.id === id));

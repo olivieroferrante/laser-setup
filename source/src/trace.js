@@ -1,10 +1,10 @@
 import { deg, advance, wOf } from './optics.js';
 import { PARTS } from './parts.js';
 import { follow } from './attach.js';
-export const TABLE = { w: 1500, h: 900 };
-const EPS = 1e-6;
+import { one, exit } from './room.js';
+const ONE = one();
 export function segmentsOf(els) {               // every part becomes one or more straight segments on the table
-  const out = []; for (const el of els) { const c = Math.cos(el.a * deg), s = Math.sin(el.a * deg), j = el.jit || 0; for (const q of PARTS[el.type].segs(el)) { const a = (el.a + q.a) * deg, x = q.x + j, nx = Math.cos(a), ny = Math.sin(a); out.push({ el, tag: q.tag, x: el.x + x * c - q.y * s, y: el.y + x * s + q.y * c, nx, ny, ux: -ny, uy: nx, h: q.h }); } } return out;
+  const out = []; for (const el of els) { if (el.air) continue; const c = Math.cos(el.a * deg), s = Math.sin(el.a * deg), j = el.jit || 0; for (const q of PARTS[el.type].segs(el)) { const a = (el.a + q.a) * deg, x = q.x + j, nx = Math.cos(a), ny = Math.sin(a); out.push({ el, tag: q.tag, x: el.x + x * c - q.y * s, y: el.y + x * s + q.y * c, nx, ny, ux: -ny, uy: nx, h: q.h }); } } return out;
 }
 // Follow every beam until it is absorbed or leaves the table.
 export function trace(els, env = {}, closed = null) {
@@ -20,7 +20,7 @@ export function trace(els, env = {}, closed = null) {
     }
     const r = stack.pop(); let L = Infinity, hit = null;
     for (const q of segs) { const c = r.dx * q.nx + r.dy * q.ny; if (Math.abs(c) < 1e-7) continue; const t = ((q.x - r.x) * q.nx + (q.y - r.y) * q.ny) / c; if (t < 1e-3 || t > L) continue; const s = (r.x + r.dx * t - q.x) * q.ux + (r.y + r.dy * t - q.y) * q.uy; if (Math.abs(s) > q.h) continue; L = t; hit = { q, s, c }; }
-    let edge = false; if (!hit) { const tx = r.dx > EPS ? (TABLE.w / 2 - r.x) / r.dx : r.dx < -EPS ? (-TABLE.w / 2 - r.x) / r.dx : 1e9, ty = r.dy > EPS ? (TABLE.h / 2 - r.y) / r.dy : r.dy < -EPS ? (-TABLE.h / 2 - r.y) / r.dy : 1e9; L = Math.max(0, Math.min(tx, ty)); edge = true; }
+    let edge = false; if (!hit) { L = exit(env.tables || ONE, r); edge = true; }
     const r0 = { ...r }; advance(r, L); if (r.mask) r.mask = { ...r.mask, B: r.mask.B + L * r.mask.D }; if (r.kind === 'thz') r.airL = (r.airL || 0) + L; beams.push({ r0, x2: r.x, y2: r.y, L, n: 1, edge }); if (edge) { if (r.P > 1e-3 && r.kind !== 'thz') lost.push(r); continue; }
     r.depth++; const q = hit.q, h = { s: hit.s, cos: hit.c, front: hit.c < 0, tag: q.tag, nx: q.nx, ny: q.ny, ux: q.ux, uy: q.uy }; spots.push({ x: r.x, y: r.y, v: r.v, P: r.P, lam: r.lam, w: wOf(r), el: q.el, tag: q.tag, nx: q.nx, ny: q.ny, front: h.front });
     if (q.tag === 'body') continue; const D = PARTS[q.el.type];
