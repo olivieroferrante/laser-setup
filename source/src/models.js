@@ -1,6 +1,9 @@
 import * as T from 'three';
 import { PARTS } from './parts.js';
 import { deg } from './optics.js';
+import { WAFERS } from './parts.js';
+import { WY, WR, SLOTS, slotY, PLATE, plateX, cross } from './attach.js';
+import { ik, SHY, ARM, TOOL, HOME } from './robot.js';
 export const H = 70;                              // height of the beams above the table, mm
 const M = {}; const mat = (k, o) => M[k] || (M[k] = new T.MeshStandardMaterial(o));
 const black = () => mat('black', { color: 0x1b1d21, metalness: 0.55, roughness: 0.48 }), black2 = () => mat('black2', { color: 0x2b2f36, metalness: 0.6, roughness: 0.4 }), steel = () => mat('steel', { color: 0xb9bec4, metalness: 0.95, roughness: 0.28 }), brass = () => mat('brass', { color: 0xc79a45, metalness: 0.9, roughness: 0.3 }),
@@ -84,7 +87,38 @@ function rot(g, o, c) { thin(g, o, 12.7, 2, c); const p = box(3, 5, 1.4, white()
 function cryst(g, m, r) { post(g, H - 16); g.add(ring(12, 3.4, r, 0), box(2.4, 15, 15, m, 0, H, 0)); }
 function rail(g, L, w, cross) { const x = cross ? 0 : -L / 2; g.add(box(cross ? w : L + 40, 12, cross ? L + 60 : w, black(), x, 6, 0)); if (!cross) for (const z of [-w * 0.3, w * 0.3]) g.add(box(L + 34, 3, 3, steel(), x, 13, z)); if (!cross) g.add(cyl(8, 26, black2(), -L - 30, 10, 0, 'x')); }
 function carriage(g, w, x = 0) { const c = new T.Group(); c.add(box(44, 7, w * 0.92, black2(), x - 2, 17, 0)); c.add(cyl(6, H - 44, steel(), x + 2, 20 + (H - 44) / 2, 0)); g.add(c); g.userData.car = c; return c; }
-export const size = t => ({ hene: [240, 48], green: [186, 62], amp: [350, 146], qsw: [226, 76], led: [50, 44], pmt: [80, 42], spechr: [146, 94], etalon: [64, 42], mono: [50, 58], faraday: [44, 46], pockels: [48, 40], objective: [34, 36], singlet: [30, 62], fibin: [30, 36], fibout: [34, 30], fs: [290, 116], white: [130, 62], diode: [74, 40], spec: [88, 70], card: [30, 124], retro: [70, 66], lens: [30, 62], oap: [54, 60], wafer: [30, 62], iris: [30, 60], ito: [52, 64], magnet: [56, 90], cam: [48, 46] }[t] || [48, 48]);
-export function build(el) { const g = new T.Group(); B[el.type](g, el); g.userData.type = el.type; const [a, b] = size(el.type), hit = new T.Mesh(geo(`hit${a},${b}`, () => new T.BoxGeometry(a, 104, b)), M.hit || (M.hit = new T.MeshBasicMaterial({ visible: false }))); hit.position.set(el.type === 'mirror' || el.type === 'oap' ? -8 : 0, 52, 0); hit.userData.hit = 1; g.add(hit); g.userData.hitbox = hit; place(g, el); return g; }
-export function place(g, el) { g.position.set(el.x, 0, el.y); g.rotation.y = -(el.a + (el.p.fine || 0) * 0.0573) * deg; const u = g.userData; if (u.slide) { u.car.position.x = u.slide(el); u.hitbox.position.x = u.slide(el); } u.upd?.(el); if (u.key) { const k = u.key(el); if (u.kv === undefined) u.kv = k; else if (u.kv !== k) u.stale = 1; } }
+
+const waferShape = () => geo('wafer6', () => {    // flats: 57.5 mm at the bottom, 37.5 mm on the left
+  const s = new T.Shape(), p = Math.asin(28.75 / WR), q = Math.asin(18.75 / WR), up = -Math.PI / 2; const pt = a => [WR * Math.cos(a), WR * Math.sin(a)]; const A = []; for (let i = 0; i <= 120; i++) A.push(up + p + (2 * Math.PI - 2 * p) * i / 120); let first = true; for (const a of A) { if (Math.abs(a - Math.PI) < q - 1e-3) continue; const [z, y] = pt(a); s[first ? 'moveTo' : 'lineTo'](z, y); first = false; } s.closePath();
+  const g = new T.ExtrudeGeometry(s, { depth: 1.2, bevelEnabled: false, curveSegments: 1 }); g.translate(0, 0, -0.6); g.rotateY(Math.PI / 2); return g; });
+Object.assign(B, {
+  siwafer(g) {
+    const back = mat('siback', { color: 0x4b525c, metalness: 0.85, roughness: 0.42 }), m = new T.MeshPhysicalMaterial({ metalness: 1, roughness: 0.09, clearcoat: 0.6, clearcoatRoughness: 0.05 }), d = mesh(waferShape(), m), b = mesh(waferShape(), back, -0.9); g.add(d, b);
+    const f = new T.Group(); f.add(box(46, 8, 70, black(), 0, -WY + 4, 0), box(10, 22, 12, black2(), 0, -WY + 18, -22), box(10, 22, 12, black2(), 0, -WY + 18, 22)); g.add(f); g.userData.upd = el => { m.color.set(WAFERS[el.p.film][2]); f.visible = !el.at; };
+  },
+  holder(g) { g.add(box(54, 10, 214, black(), 0, 5, 0), box(4, 3, 206, steel(), 0, 11, 0)); const c = new T.Group(); for (const z of [-50, 50]) c.add(box(30, 12, 22, black2(), 0, 16, z), box(4, 40, 12, black2(), -5, 38, z), box(4, 40, 12, black2(), 5, 38, z), cyl(3, 13, brass(), 0, 52, z, 'x')); g.add(c); g.userData.upd = el => { c.position.z = el.p.u; }; },
+  rack(g) {
+    const pl = mat('rackp', { color: 0x2f6f86, metalness: 0.1, roughness: 0.5 }), top = slotY(SLOTS - 1) + 22; g.add(box(160, 10, 176, black(), 0, 5, 0), box(160, 3, 176, glass(0x9fd6e6, 0.16), 0, top, 0), box(160, 5, 8, pl, 0, top, 84), box(160, 5, 8, pl, 0, top, -84), box(8, 5, 176, pl, -76, top, 0)); for (const s of [-1, 1]) { g.add(box(152, top - 10, 4, glass(0x9fd6e6, 0.2), 0, 10 + (top - 10) / 2, s * 84)); for (const x of [-72, 72]) g.add(box(10, top - 10, 10, pl, x, 10 + (top - 10) / 2, s * 82)); for (let i = 0; i < SLOTS; i++) g.add(box(140, 1.6, 13, black2(), 0, slotY(i) - 2, s * 76)); }
+    g.add(box(4, top - 10, 60, pl, -76, 10 + (top - 10) / 2, 0)); g.add(box(8, 3, 60, mat('haz', { color: 0xf7c600, roughness: 0.6 }), 76, 11, 0));
+  },
+  slide(g, el) {
+    const L = el.p.L, W = PLATE[1]; g.add(box(L + PLATE[0] + 16, 5, W - 12, black(), 0, 2.5, 0)); for (const z of [-34, 34]) g.add(box(L + PLATE[0] + 10, 3, 6, steel(), 0, 5.5, z)); g.add(cyl(2.6, L + PLATE[0], steel(), 0, 5.4, 0, 'x'), box(30, 34, 46, black2(), -(L + PLATE[0]) / 2 - 22, 17, 0), cyl(17, 34, black(), -(L + PLATE[0]) / 2 - 52, 18, 0, 'x'));
+    const c = new T.Group(); c.add(box(PLATE[0], 5, W, mat('plate', { color: 0x59636e, metalness: 0.7, roughness: 0.42 }), 0, 8.5, 0)); for (const x of [-37.5, -12.5, 12.5, 37.5]) for (const z of [-37.5, -12.5, 12.5, 37.5]) c.add(cyl(2.8, 0.4, dark(), x, 11.1, z)); for (const x of [-1, 1]) c.add(box(3, 5.4, W, mat('haz', { color: 0xf7c600, roughness: 0.6 }), x * (PLATE[0] / 2 - 1.5), 8.5, 0)); g.add(c); g.userData.upd = q => { c.position.x = plateX(q); }; g.userData.key = q => q.p.L;
+  },
+  robot(g) {
+    const sk = mat('robw', { color: 0xe4e2da, metalness: 0.15, roughness: 0.42 }), jo = black2(), hz = mat('haz', { color: 0xf7c600, roughness: 0.6 });
+    g.add(cyl(66, 12, black(), 0, 6, 0), cyl(54, 44, sk, 0, 34, 0, 'y', 48, 40), cyl(49, 5, hz, 0, 58, 0)); const t = new T.Group(); t.add(cyl(46, 40, sk, 0, 81, 0, 'y', 40, 40), box(56, 74, 44, sk, 0, 128, 0), cyl(37, 60, sk, 0, SHY, 0, 'z', 37, 36), cyl(30, 66, jo, 0, SHY, 0, 'z', 30, 36)); g.add(t);
+    const l1 = new T.Group(); l1.add(box(ARM, 46, 30, sk, ARM / 2, 0, 42), cyl(33, 34, sk, 0, 0, 42, 'z', 33, 32), cyl(31, 34, sk, ARM, 0, 42, 'z', 31, 32), cyl(23, 38, jo, ARM, 0, 42, 'z', 23, 32), box(120, 4, 31, hz, ARM / 2, 0, 42)); t.add(l1);
+    const l2 = new T.Group(); l2.add(cyl(28, 36, sk, 0, 0, 8, 'z', 28, 32), box(ARM - 14, 38, 30, sk, ARM / 2 - 4, 0, 4), cyl(24, 40, sk, ARM, 0, 0, 'z', 24, 32), cyl(17, 45, jo, ARM, 0, 0, 'z', 17, 28)); t.add(l2);
+    const h = new T.Group(), st = steel(); h.add(cyl(20, 26, sk, 14, 0, 0, 'x', 20, 32), cyl(23, 6, jo, 28, 0, 0, 'x', 23, 32), box(26, 10, 40, jo, 42, -4, 0), box(66, 2.4, 40, st, 84, -2.6, 0)); for (const z of [-15, 15]) h.add(box(58, 2.4, 10, st, 142, -2.6, z), cyl(4, 1, dark(), 160, -1.2, z)); const led = new T.Mesh(geo('led', () => new T.SphereGeometry(3.4, 14, 10)), new T.MeshBasicMaterial({ color: 0x5fd08a, toneMapped: false })); led.position.set(42, 3, 0); h.add(led); g.add(h); const M4 = new T.Matrix4(), V3 = T.Vector3;
+    g.userData.upd = el => { const s = ik(el.pose || HOME), z = cross(s.d, s.n); t.rotation.y = -s.yaw; l1.position.set(0, SHY, 0); l1.rotation.z = s.t1; l2.position.set(ARM * Math.cos(s.t1), SHY + ARM * Math.sin(s.t1), 0); l2.rotation.z = s.t2; h.position.set(...s.w); h.quaternion.setFromRotationMatrix(M4.makeBasis(new V3(...s.d), new V3(...s.n), new V3(...z))); led.material.color.set(el.held ? 0xf7c600 : 0x5fd08a); };
+  }
+});
+export const size = t => ({ siwafer: [24, 150], holder: [60, 214], rack: [164, 176], slide: [430, 112], robot: [134, 134], hene: [240, 48], green: [186, 62], amp: [350, 146], qsw: [226, 76], led: [50, 44], pmt: [80, 42], spechr: [146, 94], etalon: [64, 42], mono: [50, 58], faraday: [44, 46], pockels: [48, 40], objective: [34, 36], singlet: [30, 62], fibin: [30, 36], fibout: [34, 30], fs: [290, 116], white: [130, 62], diode: [74, 40], spec: [88, 70], card: [30, 124], retro: [70, 66], lens: [30, 62], oap: [54, 60], wafer: [30, 62], iris: [30, 60], ito: [52, 64], magnet: [56, 90], cam: [48, 46] }[t] || [48, 48]);
+const HIT = { siwafer: () => [14, 150, 150, 0], holder: () => [56, 42, 206, 21], rack: () => [164, 162, 178, 81], slide: e => [e.p.L + 130, 13, 112, 6.5], robot: () => [130, 190, 130, 95] };
+export function build(el) { const g = new T.Group(); B[el.type](g, el); g.userData.type = el.type; const [a, b] = size(el.type), hit = new T.Mesh(geo(`hit${a},${b}`, () => new T.BoxGeometry(a, 104, b)), M.hit || (M.hit = new T.MeshBasicMaterial({ visible: false }))); hit.position.set(el.type === 'mirror' || el.type === 'oap' ? -8 : 0, 52, 0); if (HIT[el.type]) { const [w, h, d, y, x = 0] = HIT[el.type](el); hit.geometry = geo(`hb${w},${h},${d}`, () => new T.BoxGeometry(w, h, d)); hit.position.set(x, y, 0); } hit.userData.hit = 1; g.add(hit); g.userData.hitbox = hit; place(g, el); return g; }
+const mx = new T.Matrix4();
+export function place(g, el) {
+  if (el.type === 'siwafer') { const w = el.w3 || { p: [el.x, WY, el.y], X: [1, 0, 0], Y: [0, 1, 0] }, v = a => new T.Vector3(...a); g.position.set(...w.p); g.quaternion.setFromRotationMatrix(mx.makeBasis(v(w.X), v(w.Y), v(cross(w.X, w.Y)))); g.userData.upd?.(el); return; }
+  g.position.set(el.x, 0, el.y); g.rotation.y = -(el.a + (el.p.fine || 0) * 0.0573) * deg; const u = g.userData; if (u.slide) { u.car.position.x = u.slide(el); u.hitbox.position.x = u.slide(el); } u.upd?.(el); if (u.key) { const k = u.key(el); if (u.kv === undefined) u.kv = k; else if (u.kv !== k) u.stale = 1; } }
 export { T };

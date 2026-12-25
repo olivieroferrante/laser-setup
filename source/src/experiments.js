@@ -1,5 +1,6 @@
 import { wOf, w0Of, ROf, tauOf } from './optics.js';
 import { MORE } from './experiments2.js';
+import { ROBOTS } from './experiments3.js';
 const P = (type, id, x, y, a = 0, p = {}, label = id) => ({ type, id, x, y, a, p, label });
 const near = (v, t, d) => Math.abs(v - t) <= d;
 // Each experiment: the parts on the table, the instruments that open, and a guide whose steps tick themselves.
@@ -153,6 +154,6 @@ const BASE = [
     intro: 'Nothing on it, and all the parts on the shelf. Build what you want. The lab saves your table by itself.',
     els: [], inst: { open: [] }, steps: [], see: null, course: null }
 ];
-export const CHAPTERS = [['beams', 'Beams'], ['waves', 'Waves'], ['detect', 'Detectors and noise'], ['pulses', 'Short pulses'], ['matter', 'Materials'], ['end', 'Your own']];
-const ORDER = ['first', 'telescope', 'waist', 'malus', 'isolator', 'rainbow', 'fibre', 'michelson', 'slits', 'coherence', 'fabry', 'photodiode', 'noise', 'lockin', 'faint', 'speed', 'shg', 'autoco', 'amplify', 'opa', 'bottle', 'oxide', 'pump', 'moke', 'thz', 'powder', 'empty'];
-export const EXPERIMENTS = ORDER.map(id => [...BASE, ...MORE].find(e => e.id === id));
+export const CHAPTERS = [['beams', 'Beams'], ['waves', 'Waves'], ['detect', 'Detectors and noise'], ['pulses', 'Short pulses'], ['matter', 'Materials'], ['robots', 'Wafers and robots'], ['end', 'Your own']];
+const ORDER = ['first', 'telescope', 'waist', 'malus', 'isolator', 'rainbow', 'fibre', 'michelson', 'slits', 'coherence', 'fabry', 'photodiode', 'noise', 'lockin', 'faint', 'speed', 'shg', 'autoco', 'amplify', 'opa', 'bottle', 'oxide', 'pump', 'moke', 'thz', 'powder', 'arm', 'slide', 'batch', 'empty'];
+export const EXPERIMENTS = ORDER.map(id => [...BASE, ...MORE, ...ROBOTS].find(e => e.id === id));

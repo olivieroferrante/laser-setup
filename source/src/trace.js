@@ -1,5 +1,6 @@
 import { deg, advance, wOf } from './optics.js';
 import { PARTS } from './parts.js';
+import { follow } from './attach.js';
 export const TABLE = { w: 1500, h: 900 };
 const EPS = 1e-6;
 export function segmentsOf(els) {               // every part becomes one or more straight segments on the table
@@ -7,7 +8,7 @@ export function segmentsOf(els) {               // every part becomes one or mor
 }
 // Follow every beam until it is absorbed or leaves the table.
 export function trace(els, env = {}, closed = null) {
-  const segs = segmentsOf(els), beams = [], dets = new Map(), waiting = new Map(), stack = [], spots = [], lost = []; let cur = null;
+  follow(els); for (const e of els) if (e.type === 'siwafer') e.info = null; const segs = segmentsOf(els), beams = [], dets = new Map(), waiting = new Map(), stack = [], spots = [], lost = []; let cur = null;
   const T = { env, els, mem: {}, closed: el => !!closed && closed.has(el.id), emit: r => { if (r.P > r.cut && r.P > 1e-19 && r.depth < 60) stack.push(r); }, detect: (el, r, h) => { if (!dets.has(el.id)) dets.set(el.id, []); dets.get(el.id).push({ r: { ...r }, s: h.s, v: r.v, sl: r.dx * h.ux + r.dy * h.uy, sv: r.vs }); },
     jump: (a, b) => beams.push({ r0: { ...a }, x2: b.x, y2: b.y, L: Math.hypot(a.x - b.x, a.y - b.y), n: 1 }), inside: (r, L, n) => { beams.push({ r0: { ...r }, x2: r.x + r.dx * L, y2: r.y + r.dy * L, L, n }); const o = r.opl; advance(r, L); r.opl = o + L * n; r.gl = o + L * n; } };
   for (const el of els) if (PARTS[el.type].emit && !el.off) for (const r of PARTS[el.type].emit(el)) stack.push(r);

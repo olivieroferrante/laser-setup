@@ -1,5 +1,6 @@
 import { C, deg, clamp, cx, nGlass, ngGlass, gvd, GLASSES, lmm, wOf, w0Of, focusQ, advance, tauOf, overlap1, PHI, gammaOf, jdot, jmul, jrot, retarder, jnorm, jphase, through } from './optics.js';
 import { THZ_MAT, thzAt } from './thz.js';
+import { WR, WY } from './attach.js';
 
 // ---------- helpers used by the parts
 const isT = r => r.kind === 'thz';
@@ -38,6 +39,7 @@ const KSHG = 12;                              // sets how efficient the crystal 
 
 // response of the pump-probe samples, t in ps (0 before the pump arrives)
 export const FILMS = {
+  'Silicon': { amp: 5e-4, f: t => 0.3 * Math.exp(-t / 0.35) + 0.7 * Math.exp(-t / 1200), note: 'The electrons cool in less than a picosecond and then stay: in pure silicon they live for a very long time.' },
   'GaAs': { amp: 2.2e-3, f: t => 0.55 * Math.exp(-t / 1.6) + 0.45 * Math.exp(-t / 90), note: 'Electrons are lifted to the conduction band: they cool in a few ps and recombine much later.' },
   'Gold': { amp: 6e-4, f: t => (1 - Math.exp(-t / 0.18)) * (0.85 * Math.exp(-t / 1.1) + 0.15), note: 'Hot electrons give their energy to the lattice in about 1 ps.' },
   'Graphene': { amp: 1.1e-3, f: t => 0.75 * Math.exp(-t / 0.15) + 0.25 * Math.exp(-t / 1.9), note: 'Everything is over in two picoseconds: electrons first, then hot phonons.' },
@@ -47,6 +49,8 @@ export const FILMS = {
   'Mystery film': { amp: 1.7e-3, f: t => 0.45 * Math.exp(-t / 3.1) + 0.12 - 0.3 * Math.cos(2 * Math.PI * 1.55 * t) * Math.exp(-t / 3.4), note: 'Nobody wrote the name on the box.' },
   'Bismuth': { amp: 1.4e-3, f: t => 0.35 * Math.exp(-t / 6) + 0.12 - 0.42 * Math.cos(2 * Math.PI * 2.93 * t) * Math.exp(-t / 2.6), note: 'The pulse makes all the atoms swing together: a coherent phonon at 2.93 THz.' }
 };
+// 6 inch wafers: what is on the silicon, how much red light it reflects, its colour
+export const WAFERS = { 'Bare silicon': ['Silicon', 0.33, 0x59616c], 'Gold': ['Gold', 0.95, 0xe9b24c], 'Bismuth': ['Bismuth', 0.55, 0xc9a0b4], 'GaAs': ['GaAs', 0.33, 0x6a6f63], 'Nickel': ['Nickel', 0.66, 0xb9b4a4], 'Tungsten': ['Tungsten with echo', 0.5, 0x9aa3ad], 'Perovskite': ['Perovskite', 0.2, 0x4a2f22], 'Unknown A': ['Bismuth', 0.5, 0x7c8490], 'Unknown B': ['GaAs', 0.4, 0x7c8490], 'Unknown C': ['Tungsten with echo', 0.45, 0x7c8490] };
 const GH = [[-2.02018, 0.0199532], [-0.958572, 0.393619], [0, 0.945309], [0.958572, 0.393619], [2.02018, 0.0199532]];
 function filmResponse(film, dt, fwhm) {         // step response smeared by the length of the two pulses (dt and fwhm in ps)
   const f = FILMS[film].f, s = fwhm / 2.3548, n = 24; let a = 0, b = 0;
@@ -147,15 +151,7 @@ export const PARTS = {
     }
     el.info = { shg: info.reduce((a, b) => a + b, 0) };
   } },
-  film: { name: 'Thin film', group: 'Matter', info: 'The sample of a pump-probe experiment. The strong pulse (pump) changes it, the weak one (probe) sees the change.', params: [{ k: 'film', label: 'Material', opts: Object.keys(FILMS) }], def: { film: 'GaAs' }, segs: face(8), defer: 1, join(hits, el, T) {
-    const P = hits.filter(x => x.r.tau && !isT(x.r)), peak = x => 2 * x.r.P / x.r.rep / (Math.PI * wOf(x.r) ** 2) * 1e8; el.info = null; if (P.some(x => peak(x) > 6e4)) { el.info = { burn: 1 }; for (const x of P) T.emit(scaleP(copy(x.r), 0.05)); return; }   // µJ/cm²
-    const pump = P.length > 1 ? P.reduce((a, b) => peak(a) > peak(b) ? a : b) : null;
-    for (const x of hits) { if (isT(x.r)) continue; let k = 0;
-      if (pump && x !== pump) { const wa = wOf(pump.r) ** 2, wb = wOf(x.r) ** 2, d2 = (pump.h.s - x.h.s) ** 2 + (pump.r.v - x.r.v) ** 2, F = peak(pump) * wa / (wa + wb) * Math.exp(-2 * d2 / (wa + wb)), dt = (x.r.gl - pump.r.gl) / C / 1000, fw = Math.hypot(tauOf(pump.r), tauOf(x.r)) / 1000; k = FILMS[el.p.film].amp * F / 100 / (1 + F / 900) * filmResponse(el.p.film, dt, fw);
-        el.info = { dt, F: peak(pump), over: wa / (wa + wb) * Math.exp(-2 * d2 / (wa + wb)), k }; }
-      T.emit(scaleP(copy(x.r), 0.35 * (1 + k))); T.emit(reflect(x.r, h2(el, x.h), 0.3 * (1 - k)));
-    }
-  } },
+  film: { name: 'Thin film', group: 'Matter', info: 'The sample of a pump-probe experiment. The strong pulse (pump) changes it, the weak one (probe) sees the change.', params: [{ k: 'film', label: 'Material', opts: Object.keys(FILMS) }], def: { film: 'GaAs' }, segs: face(8), defer: 1, join(hits, el, T) { pumpProbe(hits, el, el.p.film, T, (x, k) => { T.emit(scaleP(copy(x.r), 0.35 * (1 + k))); T.emit(reflect(x.r, h2(el), 0.3 * (1 - k))); }); } },
   magnet: { name: 'Magnetic film', group: 'Matter', info: 'A magnetic film between the poles of an electromagnet. Reflection turns the polarisation a little (Kerr effect), in one sense or the other.', params: [{ k: 'film', label: 'Material', opts: Object.keys(MAGNETS) }, num('H', 'Magnetic field', 'mT', -60, 60, 0.1, { stage: 1 })], def: { film: 'Permalloy', H: 0 }, change: magnetise, segs: face(R1), hit(r, el, h, T) { if (!h.front || isT(r)) return; if (el.M == null) magnetise(el); const o = reflect(r, el, 0.6); o.J = jrot(o.J, MAGNETS[el.p.film].th * deg * el.M); T.emit(o); } },
   emitter: { name: 'THz emitter', group: 'Matter', info: 'ZnTe crystal. A femtosecond pulse makes it radiate a single wave of THz light. A black plastic behind it stops the laser.', params: [], def: {}, segs: face(8), hit(r, el, h, T) { if (!r.tau || isT(r) || r.lam < 700) return; const o = copy(r); o.P = Math.min(2e-4 * r.P, 1.1e-4 * r.P * r.P * Math.min(20, 80e6 / r.rep) / Math.max(1, tauOf(r) / 120)); o.lam = 3e5; o.zR = Math.PI * Math.max(0.5, wOf(r)) ** 2 / lmm(3e5); o.z = 0; o.kind = 'thz'; o.thz = []; o.tau = 200; o.gdd = 0; o.coh = r.coh + 'T'; T.emit(o); } },
   wafer: { name: 'THz sample', group: 'Matter', info: 'A plate you put in the THz beam. It delays the pulse, absorbs part of it, and makes echoes between its faces.', params: [{ k: 'm', label: 'Material', opts: Object.keys(THZ_MAT) }, num('d', 'Thickness', 'mm', 0, 5, 0.05)], def: { m: 'Silicon', d: 0.5 }, segs: face(R2), hit(r, el, h, T) { if (!isT(r)) return; const o = copy(r); if (el.p.d > 0) o.thz.push(['slab', el.p.m, el.p.d]); T.emit(o); } },
@@ -188,8 +184,24 @@ export const PARTS = {
   pd: { name: 'Photodiode', group: 'Detect', info: 'Light in, voltage out. A big resistor gives more signal but makes it slower.', params: [{ k: 'R', label: 'Feedback resistor', opts: [1e3, 1e4, 1e5, 1e6, 1e7], fmt: v => v >= 1e6 ? v / 1e6 + ' MΩ' : v / 1e3 + ' kΩ' }, { k: 'm', label: 'Material', opts: ['Silicon', 'InGaAs'] }, ...PRE], def: { R: 1e5, m: 'Silicon', G: 1, lp: 0 }, det: 5, volt: 1, segs: () => [{ x: 14, y: 0, a: 0, h: 5, tag: 'det' }, ...box(-14, 13.5, -15, 15)], hit(r, el, h, T) { if (h.tag === 'det' && h.front && !isT(r)) T.detect(el, r, h); } },
   meter: { name: 'Power meter', group: 'Detect', info: 'A black disc that heats up. Slow, but it tells you the watts for any colour.', params: [], def: {}, det: 9, segs: () => [{ x: 9, y: 0, a: 0, h: 9, tag: 'det' }, ...box(-9, 8.5, -20, 20)], hit(r, el, h, T) { if (h.tag === 'det' && h.front) T.detect(el, r, h); } },
   cam: { name: 'Beam camera', group: 'Detect', info: 'Shows the spot of the beam, and the fringes if two beams meet on it.', params: [num('exp', 'Zoom', '×', 1, 20, 0.5), { k: 'mode', label: 'Mode', opts: ['Picture', 'One photon at a time'] }], def: { exp: 1, mode: 'Picture' }, det: 6, segs: () => [{ x: 20, y: 0, a: 0, h: 6, tag: 'det' }, ...box(-20, 19.5, -16, 16)], hit(r, el, h, T) { if (h.tag === 'det' && h.front && !isT(r)) T.detect(el, r, h); } },
-  spec: { name: 'Spectrometer', group: 'Detect', info: 'Shows which wavelengths are in the light, from 350 to 1100 nm. It separates lines that are 1 nm apart.', params: [], def: {}, det: 5, res: 0.9, segs: () => [{ x: 40, y: 0, a: 0, h: 5, tag: 'det' }, ...box(-40, 39.5, -32, 32)], hit(r, el, h, T) { if (h.tag === 'det' && h.front && !isT(r)) T.detect(el, r, h); } }
+  spec: { name: 'Spectrometer', group: 'Detect', info: 'Shows which wavelengths are in the light, from 350 to 1100 nm. It separates lines that are 1 nm apart.', params: [], def: {}, det: 5, res: 0.9, segs: () => [{ x: 40, y: 0, a: 0, h: 5, tag: 'det' }, ...box(-40, 39.5, -32, 32)], hit(r, el, h, T) { if (h.tag === 'det' && h.front && !isT(r)) T.detect(el, r, h); } },
+  // --- wafers and robots
+  siwafer: { name: 'Silicon wafer 6"', group: 'Robots and wafers', info: 'A silicon disc, 150 mm wide and 0.68 mm thick, with a long flat cut at the bottom and a short one on the left: they show how the crystal is turned. Drop it near a shelf or a holder and it goes in. Red light does not go through it: you measure what it reflects.', params: [{ k: 'film', label: 'What is on it', opts: Object.keys(WAFERS) }], def: { film: 'Bare silicon' }, defer: 1,
+    segs(el) { const w = el.w3, X = w ? w.X : [1, 0, 0], cy = w ? w.p[1] : WY; if (el.at?.k === 'rack' || Math.abs(X[1]) > 0.35) return []; const q = (70 - cy) / Math.sqrt(1 - X[1] * X[1]), h = WR * WR - q * q; return h > 4 ? [{ x: 0, y: 0, a: 0, h: Math.sqrt(h), tag: 'face' }] : []; },
+    join(hits, el, T) { const [film, R] = WAFERS[el.p.film]; pumpProbe(hits, el, film, T, (x, k) => { const f = x.h.front, r0 = isT(x.r) || x.r.lam > 1150 ? 0.3 : f ? R : 0.33; T.emit(reflect(x.r, h2(el), r0 * (1 - (f ? k : 0)))); if (isT(x.r) || x.r.lam > 1150) T.emit(scaleP(copy(x.r), f && R > 0.45 ? 0.05 : 0.5)); }); } },
+  holder: { name: 'Wafer holder', group: 'Robots and wafers', info: 'Keeps one wafer standing in the beam. Slide it sideways to measure another point of the wafer.', params: [num('u', 'Sideways', 'mm', -45, 45, 0.5)], def: { u: 0 }, segs: () => [], hit() { } },
+  rack: { name: 'Wafer shelf', group: 'Robots and wafers', info: 'Five slots, one wafer in each. Choose here what is in every slot. The open side must look at the robot.', params: [], def: {}, segs: () => box(-78, 78, -86, 86), hit() { } },
+  slide: { name: 'Long slide', group: 'Robots and wafers', info: 'A motorised rail that carries other parts. Put mirrors, a lens, anything on its plate: they move together. With two mirrors on it you make a delay for pump and probe. If the light goes there and back, 1 mm is 6.67 ps.', params: [num('pos', 'Position', 'mm', 0, 600, 0.001, { stage: 1 }), { k: 'L', label: 'Travel', opts: [100, 200, 300, 400, 600], fmt: v => v + ' mm' }], def: { pos: 150, L: 300 }, move: 1, change(el) { el.p.pos = clamp(el.p.pos, 0, el.p.L); }, segs: () => [], hit() { } },
+  robot: { name: 'Robot arm', group: 'Robots and wafers', info: 'Six joints and a flat vacuum hand for wafers. Move it by hand, save positions, or give it a list of steps and press Run.', params: [{ k: 'speed', label: 'Speed', opts: [0.25, 0.5, 1, 2, 4], fmt: v => '× ' + v }], def: { speed: 1, rep: 'Until the shelf is empty' }, segs: () => box(-55, 55, -55, 55), hit() { } }
 };
+// pump and probe on the same sample: out(x, k) sends away each beam, k = change of reflection seen by the probe
+function pumpProbe(hits, el, film, T, out) {
+  const P = hits.filter(x => x.r.tau && !isT(x.r) && (el.type === 'film' || x.h.front)), peak = x => 2 * x.r.P / x.r.rep / (Math.PI * wOf(x.r) ** 2) * 1e8; el.info = null; if (P.some(x => peak(x) > 6e4)) { el.info = { burn: 1 }; for (const x of P) T.emit(scaleP(copy(x.r), 0.05)); return; }   // µJ/cm²
+  const pump = P.length > 1 ? P.reduce((a, b) => peak(a) > peak(b) ? a : b) : null;
+  for (const x of hits) { let k = 0; if (isT(x.r) && el.type === 'film') continue;
+    if (pump && x !== pump && x.r.tau && !isT(x.r)) { const wa = wOf(pump.r) ** 2, wb = wOf(x.r) ** 2, d2 = (pump.h.s - x.h.s) ** 2 + (pump.r.v - x.r.v) ** 2, over = wa / (wa + wb) * Math.exp(-2 * d2 / (wa + wb)), F = peak(pump) * over, dt = (x.r.gl - pump.r.gl) / C / 1000, fw = Math.hypot(tauOf(pump.r), tauOf(x.r)) / 1000; k = FILMS[film].amp * F / 100 / (1 + F / 900) * filmResponse(film, dt, fw); el.info = { dt, F: peak(pump), over, k }; }
+    out(x, k); }
+}
 function h2(el) { return { a: el.a, p: {} }; }
 function erfq(x) { const t = 1 / (1 + 0.5 * Math.abs(x)), y = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))); return x >= 0 ? 1 - y : y - 1; }
 function tri(R) { return [0, 120, 240].map(a => ({ x: R / 2 * Math.cos(a * deg), y: R / 2 * Math.sin(a * deg), a, h: R * Math.sqrt(3) / 2 })); }
@@ -203,5 +215,5 @@ function prismHit(r, el, h, T) {
     const c = o.dx * best.nx + o.dy * best.ny; o.dx -= 2 * c * best.nx; o.dy -= 2 * c * best.ny;
   }
 }
-export const GROUPS = ['Light', 'Steer', 'Shape', 'Filter', 'Matter', 'Detect'];
+export const GROUPS = ['Light', 'Steer', 'Shape', 'Filter', 'Matter', 'Detect', 'Robots and wafers'];
 export const isVolt = e => !!e && !!PARTS[e.type]?.volt, isSpec = e => !!e && !!PARTS[e.type]?.res;
